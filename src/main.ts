@@ -93,9 +93,17 @@ async function openLibrary() {
   });
   database = new DatabaseSync(join(app.getPath("userData"), "library.sqlite"));
   const downloads = await openDownloads(app.getPath("userData"), database);
-  ipcMain.handle("library:download", async (event, id: unknown) => {
+  function sourceId(event: IpcMainInvokeEvent, key: unknown) {
+    const prefix = `${catalogue.source}:`;
+    const id =
+      typeof key === "string" && key.startsWith(prefix)
+        ? key.slice(prefix.length)
+        : null;
     validateRecording(event, id);
-    const key = `${catalogue.source}:${id}`;
+    return id;
+  }
+  ipcMain.handle("library:download", async (event, key: string) => {
+    const id = sourceId(event, key);
     return downloads.download(
       key,
       (signal) => catalogue.detail(id, signal),
@@ -105,9 +113,17 @@ async function openLibrary() {
       },
     );
   });
-  ipcMain.handle("library:cancel-download", (event, id: unknown) => {
-    validateRecording(event, id);
-    downloads.cancel(`${catalogue.source}:${id}`);
+  ipcMain.handle("library:cancel-download", (event, key: string) => {
+    sourceId(event, key);
+    downloads.cancel(key);
+  });
+  ipcMain.handle("library:remove-download", (event, key: unknown) => {
+    if (
+      event.senderFrame !== mainWindow?.webContents.mainFrame ||
+      typeof key !== "string"
+    )
+      throw new Error("Invalid recording.");
+    return downloads.remove(key);
   });
   database.exec(`
     CREATE TABLE IF NOT EXISTS progress (
@@ -182,7 +198,11 @@ async function openLibrary() {
           playOrder: Number(progress?.play_order ?? 0),
         };
       })
-      .sort((a, b) => b.playOrder - a.playOrder);
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.chapters.length)) -
+            Number(Boolean(a.chapters.length)) || b.playOrder - a.playOrder,
+      );
     event.returnValue = {
       recordings: books,
       archivedIds,

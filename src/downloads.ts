@@ -15,6 +15,8 @@ interface StoredTrack {
   markers?: { title: string; start: number }[];
 }
 
+const downloadDirectory = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
 async function downloadTrack(
   track: CatalogueDetail["tracks"][number],
   basePath: string,
@@ -97,7 +99,15 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
   const interrupted = database.prepare("SELECT id FROM download_attempts");
   const rows = database.prepare("SELECT * FROM downloads ORDER BY rowid");
   const insert = database.prepare(
-    "INSERT INTO downloads (id, title, reader, directory, tracks) VALUES (?, ?, ?, ?, ?)",
+    `INSERT INTO downloads (id, title, reader, directory, tracks) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET title = excluded.title, reader = excluded.reader,
+       directory = excluded.directory, tracks = excluded.tracks`,
+  );
+  const location = database.prepare(
+    "SELECT directory FROM downloads WHERE id = ?",
+  );
+  const markRemoved = database.prepare(
+    "UPDATE downloads SET tracks = '[]' WHERE id = ?",
   );
   const recordings = new Map<
     string,
@@ -131,23 +141,23 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
   }
   for (const row of rows.all()) {
     const directory = String(row.directory);
-    directories.add(directory);
+    const tracks: StoredTrack[] = JSON.parse(String(row.tracks));
+    if (tracks.length) directories.add(directory);
     remember(
       String(row.id),
       String(row.title),
       String(row.reader),
       directory,
-      JSON.parse(String(row.tracks)),
+      tracks,
     );
   }
-  // A directory is staging until its SQLite row commits. On relaunch, only
-  // interrupted downloads lack a row. A single instance owns the profile.
+  // Reclaim partial transfers and audio left behind by an interrupted removal.
   // A missing or temporarily inaccessible download folder must not block playback.
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (
       entry.isDirectory() &&
-      /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(entry.name) &&
+      downloadDirectory.test(entry.name) &&
       !directories.has(entry.name)
     ) {
       // Windows may still hold a file open. The next launch retries cleanup.
@@ -211,6 +221,21 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
   return {
     recordings,
     interrupted: () => interrupted.all().map((row) => String(row.id)),
+    async remove(id: string) {
+      const book = recordings.get(id);
+      const directory = String(location.get(id)?.directory ?? "");
+      if (!book || !downloadDirectory.test(directory))
+        throw new Error("Unknown download.");
+      // Persist unavailability before touching the files. A crash here leaves the
+      // bookmark intact and startup cleanup can finish releasing the old directory.
+      markRemoved.run(id);
+      book.chapters = [];
+      await rm(join(root, directory), {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+      });
+    },
     cancel(id: string) {
       active.get(id)?.controller.abort();
     },
@@ -219,7 +244,7 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
       lookup: (signal: AbortSignal) => Promise<CatalogueDetail>,
       progress: (text: string) => void,
     ): Promise<"complete" | "cancelled"> {
-      if (recordings.has(id)) return "complete";
+      if (recordings.get(id)?.chapters.length) return "complete";
       const existing = active.get(id);
       if (existing) return existing.result;
       beginAttempt.run(id);

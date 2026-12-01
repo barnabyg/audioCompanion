@@ -48,8 +48,8 @@ function bookTime() {
   return Math.min(fileEnd, fileOrigin(activeChapter) + audio.currentTime);
 }
 
-function checkpoint(started = false) {
-  if (!selected) return;
+function checkpoint(started = false): boolean {
+  if (!selected) return true;
   selected.position = bookTime();
   try {
     window.player.save(
@@ -59,8 +59,10 @@ function checkpoint(started = false) {
       started,
     );
     if (message.textContent === saveFailure) message.textContent = "";
+    return true;
   } catch {
     message.textContent = saveFailure;
+    return false;
   }
 }
 
@@ -217,7 +219,6 @@ function seek(book: Recording, seconds: number) {
 function selectRecording(book: Recording) {
   if (selected === book) return;
   const last = book.chapters.at(-1);
-  if (!last) return;
   checkpoint();
   selected = book;
   element(".player").hidden = false;
@@ -241,6 +242,15 @@ function selectRecording(book: Recording) {
     chapterList.append(item);
   }
   chapterPanel.hidden = book.chapters.length < 2;
+  const shelfDownload = element("#shelf-download");
+  shelfDownload.replaceChildren();
+  element("#remove-download").hidden = !last || book.reader === undefined;
+  element(".transport").hidden = !last;
+  if (!last) {
+    releaseAudio();
+    showDownloadActions(shelfDownload, book.id, true);
+    return;
+  }
   position.max = String(last.end);
   duration.textContent = clockTime(last.end);
   cue(book, book.position);
@@ -267,6 +277,7 @@ function addShelfEntry(book: Recording) {
     edition.textContent = [
       book.reader,
       `Recording ${book.id.split(":").at(-1)}`,
+      book.chapters.length ? "" : "Download needed",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -278,8 +289,7 @@ function addShelfEntry(book: Recording) {
   shelf.append(item);
 }
 
-function clearSelection() {
-  selected = undefined;
+function releaseAudio() {
   activeChapter = undefined;
   wantsPlayback = false;
   ready = false;
@@ -291,6 +301,11 @@ function clearSelection() {
     previous.load();
     previous.remove();
   }
+}
+
+function clearSelection() {
+  selected = undefined;
+  releaseAudio();
   element(".player").hidden = true;
 }
 
@@ -318,7 +333,7 @@ function renderShelf() {
 
 function setArchived(book: Recording, value: boolean) {
   const status = element("#shelf-status");
-  if (selected === book) checkpoint();
+  if (selected === book && !checkpoint()) return;
   try {
     window.player.setArchived(book.id, value);
     status.hidden = true;
@@ -340,7 +355,47 @@ function setArchived(book: Recording, value: boolean) {
 element("#archive-book").addEventListener("click", () => {
   if (selected) setArchived(selected, true);
 });
+const removeButton = element<HTMLButtonElement>("#remove-download");
+removeButton.addEventListener("click", async () => {
+  const book = selected;
+  if (!book || !checkpoint()) return;
+  releaseAudio();
+  play.disabled = true;
+  removeButton.disabled = true;
+  let failed = false;
+  try {
+    await window.player.removeDownload(book.id);
+  } catch {
+    failed = true;
+  } finally {
+    removeButton.disabled = false;
+  }
+  refreshRecording(book.id);
+  if (failed) {
+    const status = element("#shelf-status");
+    status.textContent =
+      "Some audio files could not be removed. Reopen the player to retry.";
+    status.hidden = false;
+  }
+  updateDownloadStatus();
+});
 renderShelf();
+
+function refreshRecording(id: string) {
+  const existing = new Map(library.recordings.map((book) => [book.id, book]));
+  const snapshot = window.player.library();
+  // Keep the active media element and its live bookmark when another reading changes.
+  library.recordings = snapshot.recordings.map((book) =>
+    book.id === id ? book : (existing.get(book.id) ?? book),
+  );
+  const next = selected?.id ?? snapshot.currentId;
+  if (selected?.id === id) clearSelection();
+  renderShelf();
+  if (!selected) {
+    const book = library.recordings.find((entry) => entry.id === next);
+    if (book) selectRecording(book);
+  }
+}
 
 interface DownloadState {
   phase: "active" | "cancelling" | "retry";
@@ -352,36 +407,25 @@ const downloadState = new Map<string, DownloadState>(
     { phase: "retry", message: "Download incomplete." },
   ]),
 );
-let downloadControls:
-  | {
-      id: string;
-      button: HTMLButtonElement;
-      cancel: HTMLButtonElement;
-      status: HTMLElement;
-    }
-  | undefined;
-
-function updateDownloadStatus(id: string) {
-  if (downloadControls?.id !== id) return;
-  const { button, cancel, status } = downloadControls;
-  const present = library.recordings.some((recording) => recording.id === id);
-  const state = downloadState.get(id);
-  button.hidden = present;
-  button.disabled = Boolean(state && state.phase !== "retry");
-  button.textContent = state?.phase === "retry" ? "Retry download" : "Download";
-  cancel.hidden = present || !state || state.phase === "retry";
-  cancel.disabled = state?.phase === "cancelling";
-  status.textContent = present ? "Available offline" : (state?.message ?? "");
+const downloadControls = new Map<HTMLElement, () => void>();
+function updateDownloadStatus() {
+  for (const update of downloadControls.values()) update();
 }
 window.player.onDownloadProgress((id, status) => {
   if (downloadState.get(id)?.phase !== "active") return;
   downloadState.set(id, { phase: "active", message: status });
-  updateDownloadStatus(id);
+  updateDownloadStatus();
 });
 document.addEventListener("catalogue-detail", (event) => {
   const book = (event as CustomEvent<CatalogueDetail>).detail;
   const id = `${book.source}:${book.id}`;
-  const actions = element("#detail-actions");
+  showDownloadActions(element("#detail-actions"), id, book.tracks.length > 0);
+});
+function showDownloadActions(
+  actions: HTMLElement,
+  id: string,
+  requestable: boolean,
+) {
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   const button = document.createElement("button");
@@ -390,36 +434,49 @@ document.addEventListener("catalogue-detail", (event) => {
   cancel.type = "button";
   cancel.textContent = "Cancel download";
   actions.replaceChildren(button, cancel, status);
-  downloadControls = { id, status, button, cancel };
-  updateDownloadStatus(id);
-  if (!book.tracks.length) {
-    button.hidden = true;
-    if (!status.textContent) status.textContent = "Audio unavailable";
-    return;
-  }
+  downloadControls.set(actions, () => {
+    const known = library.recordings.find((recording) => recording.id === id);
+    const present = Boolean(known?.chapters.length);
+    const state = downloadState.get(id);
+    button.hidden = present || !requestable;
+    button.disabled = Boolean(state && state.phase !== "retry");
+    button.textContent =
+      state?.phase === "retry"
+        ? "Retry download"
+        : known
+          ? "Download again"
+          : "Download";
+    cancel.hidden = present || !state || state.phase === "retry";
+    cancel.disabled = state?.phase === "cancelling";
+    status.textContent = present
+      ? "Available offline"
+      : (state?.message ??
+        (!requestable ? "Audio unavailable" : known ? "Download needed" : ""));
+  });
+  updateDownloadStatus();
   cancel.addEventListener("click", async () => {
     downloadState.set(id, {
       phase: "cancelling",
       message: "Cancelling download…",
     });
-    updateDownloadStatus(id);
+    updateDownloadStatus();
     try {
-      await window.player.cancelDownload(book.id);
+      await window.player.cancelDownload(id);
     } catch {
       if (downloadState.get(id)?.phase === "cancelling") {
         downloadState.set(id, {
           phase: "active",
           message: "Could not cancel. Try again.",
         });
-        updateDownloadStatus(id);
+        updateDownloadStatus();
       }
     }
   });
   button.addEventListener("click", async () => {
     downloadState.set(id, { phase: "active", message: "Preparing download…" });
-    updateDownloadStatus(id);
+    updateDownloadStatus();
     try {
-      const result = await window.player.download(book.id);
+      const result = await window.player.download(id);
       if (result === "cancelled") {
         downloadState.set(id, {
           phase: "retry",
@@ -427,13 +484,7 @@ document.addEventListener("catalogue-detail", (event) => {
         });
         return;
       }
-      for (const entry of window.player.library().recordings) {
-        if (!library.recordings.some((existing) => existing.id === entry.id)) {
-          library.recordings.push(entry);
-          addShelfEntry(entry);
-          if (!selected) selectRecording(entry);
-        }
-      }
+      refreshRecording(id);
       downloadState.delete(id);
     } catch {
       downloadState.set(id, {
@@ -441,10 +492,10 @@ document.addEventListener("catalogue-detail", (event) => {
         message: "Download failed. Try again.",
       });
     } finally {
-      updateDownloadStatus(id);
+      updateDownloadStatus();
     }
   });
-});
+}
 
 play.addEventListener("click", () => {
   const media = audio;

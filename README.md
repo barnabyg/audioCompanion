@@ -61,6 +61,10 @@ Disconnect, choose the downloaded reading and press **Play**. Move the timeline 
 
 From the repository root, run `.\run.bat` while online. In **Discover**, start a multi-chapter recording and select **Cancel download** during a transfer. The recording should stay off the shelf and **Retry download** should become available. Retry, close the app during the transfer, and reopen it with the same command. Select that recording in Discover and retry again. After it says **Available offline**, the Library should contain one playable copy. A retry downloads the recording from the beginning.
 
+## Free space and return to a recording
+
+From the repository root, run `.\run.bat`. Download two readings of the same title from Discover. Play one into its second chapter and choose **Remove download**. Its shelf entry should say **Download needed**, and the other reading should still play offline. Reopen the app, connect to the internet and choose **Download again** on the first reading. Press **Play** to continue in its saved chapter.
+
 ## Verify and package
 
 Run `npm.cmd run verify` on Windows for the repository checks, desktop tests and packaged-player checks. After `npm.cmd run package`, launch `out/audioCompanion-win32-x64/audioCompanion.exe` directly. The package is a directory; keep the executable and its supporting files together.
