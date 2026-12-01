@@ -150,7 +150,12 @@ async function checkMp3(
       break;
     }
     const frame = mp3Frame(data.readUInt32BE());
-    if (!frame) break; // ID3v1, APEv2 and other trailing metadata are legal.
+    if (!frame) {
+      // The fixed-size ID3v1 footer follows the last audio frame.
+      if (remaining === 128 && data.toString("ascii", 0, 3) === "TAG")
+        offset += remaining;
+      break;
+    }
     if (frame.size > remaining) incomplete();
     offset += frame.size;
     seconds += frame.seconds;
