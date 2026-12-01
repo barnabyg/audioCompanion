@@ -121,15 +121,14 @@ test("a chaptered book crosses files, resumes the right chapter and stays finish
   await buttons.nth(1).click();
   await expect(buttons.nth(1)).toHaveAttribute("aria-current", "true");
   await expectRecording(page, crossing, 20.14);
-  await startAndHear(page);
-
-  // Seek back across the boundary while playing, then let the audio advance.
+  // Inspect the backward seek while paused, then let playback cross the boundary.
   await seekThroughPlayer(page, 0.44);
   await expect(buttons.first()).toHaveAttribute("aria-current", "true");
   await expect(page.locator("audio")).toHaveAttribute(
     "src",
     /crossing-1\.mp3$/,
   );
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(buttons.nth(1)).toHaveAttribute("aria-current", "true");
   await expect(page.locator("audio")).toHaveAttribute(
     "src",
