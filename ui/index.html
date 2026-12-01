@@ -7,9 +7,10 @@
     <title>audioCompanion</title>
     <link rel="stylesheet" href="./library.css">
     <script defer src="../dist/renderer.js"></script>
+    <script defer src="../dist/discover.js"></script>
   </head>
   <body>
-    <header><span class="brand-symbol" aria-hidden="true">♪</span><span>audio<strong>Companion</strong></span></header>
+    <header><span class="brand-symbol" aria-hidden="true">♪</span><span>audio<strong>Companion</strong></span><nav aria-label="Main"><button type="button" id="open-library" aria-current="true">Library</button><button type="button" id="open-discover">Discover</button></nav></header>
     <main>
       <aside aria-labelledby="library-title">
         <h2 id="library-title">Library</h2>
@@ -37,5 +38,34 @@
         </div>
       </section>
     </main>
+    <section id="discover-view" aria-labelledby="discover-heading" hidden>
+      <h1 id="discover-heading">Discover</h1>
+      <search><form id="catalogue-search">
+        <label for="search-field">Search by</label>
+        <select id="search-field"><option value="title">Title</option><option value="author">Author surname</option></select>
+        <input type="search" id="search-term" aria-label="Search LibriVox" placeholder="Starts with…">
+        <button type="submit">Search</button>
+      </form></search>
+      <div class="catalogue-columns">
+        <div>
+          <h2>LibriVox recordings</h2>
+          <p id="catalogue-status" role="status"></p>
+          <ul id="catalogue-results" aria-label="Recordings"></ul>
+          <nav aria-label="Catalogue pages">
+            <button id="previous-page" type="button" disabled>Previous page</button>
+            <span id="page-number"></span>
+            <button id="next-page" type="button" disabled>Next page</button>
+          </nav>
+        </div>
+        <section id="recording-detail" aria-label="Recording details" hidden>
+          <h2 id="detail-title">Recording details</h2>
+          <p id="detail-author"></p>
+          <p id="detail-reader"></p>
+          <p id="detail-duration"></p>
+          <p id="detail-status" role="status"></p>
+          <div id="detail-actions"></div>
+        </section>
+      </div>
+    </section>
   </body>
 </html>

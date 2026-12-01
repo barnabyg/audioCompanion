@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, net } from "electron";
+import { createCatalogueSource } from "./catalogue";
 import { join, isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -51,7 +52,33 @@ if (dataDirectory && isAbsolute(dataDirectory)) {
 let database: DatabaseSync | undefined;
 let mainWindow: BrowserWindow | null = null;
 
+const catalogue = createCatalogueSource((url, options) =>
+  net.fetch(url, options),
+);
+
 function openLibrary() {
+  ipcMain.handle("catalogue:list", (event, query: CatalogueQuery) => {
+    if (
+      event.senderFrame !== mainWindow?.webContents.mainFrame ||
+      !query ||
+      (query.field !== "title" && query.field !== "author") ||
+      typeof query.term !== "string" ||
+      !Number.isSafeInteger(query.page) ||
+      query.page < 1
+    )
+      throw new Error("Invalid catalogue request.");
+    return catalogue.list(query);
+  });
+  ipcMain.handle("catalogue:detail", (event, id: string) => {
+    if (
+      event.senderFrame !== mainWindow?.webContents.mainFrame ||
+      typeof id !== "string" ||
+      !/^\d+$/.test(id)
+    )
+      throw new Error("Invalid recording.");
+    return catalogue.detail(id);
+  });
+
   database = new DatabaseSync(join(app.getPath("userData"), "library.sqlite"));
   database.exec(`
     CREATE TABLE IF NOT EXISTS progress (

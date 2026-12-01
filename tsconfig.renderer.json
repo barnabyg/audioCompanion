@@ -9,5 +9,5 @@
     "outDir": "dist",
     "moduleDetection": "legacy"
   },
-  "include": ["src/renderer.ts", "src/**/*.d.ts"]
+  "include": ["src/renderer.ts", "src/discover.ts", "src/**/*.d.ts"]
 }

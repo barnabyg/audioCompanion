@@ -20,7 +20,30 @@ interface Library {
   currentId: string;
 }
 
+interface CatalogueQuery {
+  field: "title" | "author";
+  term: string;
+  page: number;
+}
+interface CatalogueRecording {
+  id: string;
+  source: string;
+  title: string;
+  author: string;
+  seconds: number | null;
+}
+interface CatalogueDetail extends CatalogueRecording {
+  reader: string;
+  tracks: { title: string; url: string; seconds: number }[];
+}
+interface CataloguePage {
+  recordings: CatalogueRecording[];
+  hasNext: boolean;
+}
+
 interface PlayerBridge {
+  catalogue(query: CatalogueQuery): Promise<CataloguePage>;
+  detail(id: string): Promise<CatalogueDetail>;
   library(): Library;
   save(id: string, position: number, finished: boolean, started: boolean): void;
 }

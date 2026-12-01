@@ -41,6 +41,12 @@ Select *Harbour Signals*. The recording stores both chapter markers in one M4B f
 2. Drag the timeline back to **0:10**. **1. The Low Bell** should be highlighted. When the high note sounds at **0:12**, the highlight should advance without a break in playback.
 3. Close the player during the second chapter, reopen, and press **Play**. The second chapter should be highlighted and the same passage should continue. Select *The Lantern Keeper* to play a continuous recording without chapter controls.
 
+## Browse LibriVox
+
+From the repository root, launch the player with `.\run.bat` while connected to the internet. Play a book, pause, then open **Discover**. Browse the first page, choose **Next page**, or enter the start of a title or an author’s surname and select **Search**. Select a recording to see its reader and duration when available. Return to **Library** to continue from your saved position.
+
+Discover uses the [LibriVox catalogue API](https://librivox.org/api/info). Its offline tests use section metadata checked against the solo [Secret Garden](https://librivox.org/api/feed/audiobooks/?id=56&extended=1&format=json) and multi-reader [This Side of Paradise](https://librivox.org/api/feed/audiobooks/?id=55&extended=1&format=json) recordings.
+
 ## Verify and package
 
 Run `npm.cmd run verify` on Windows for the repository checks, desktop tests and packaged-player checks. After `npm.cmd run package`, launch `out/audioCompanion-win32-x64/audioCompanion.exe` directly. The package is a directory; keep the executable and its supporting files together.
