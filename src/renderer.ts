@@ -100,15 +100,9 @@ function highlightChapter(book: Recording, chapter: Chapter) {
   }
 }
 
-function loadChapter(book: Recording, chapter: Chapter) {
-  const fileChapters = book.chapters.filter(
-    (item) => item.audioUrl === chapter.audioUrl,
-  );
-  const last = fileChapters.at(-1) ?? chapter;
-  fileEnd = last.end;
+function detachAudio() {
   const previous = audio;
-  const media = document.createElement("audio");
-  audio = media;
+  audio = undefined;
   ready = false;
   if (previous) {
     previous.pause();
@@ -116,6 +110,17 @@ function loadChapter(book: Recording, chapter: Chapter) {
     previous.load();
     previous.remove();
   }
+}
+
+function loadChapter(book: Recording, chapter: Chapter) {
+  const fileChapters = book.chapters.filter(
+    (item) => item.audioUrl === chapter.audioUrl,
+  );
+  const last = fileChapters.at(-1) ?? chapter;
+  fileEnd = last.end;
+  detachAudio();
+  const media = document.createElement("audio");
+  audio = media;
   document.body.append(media);
   media.preload = "auto";
   showPlaying(wantsPlayback);
@@ -290,17 +295,9 @@ function addShelfEntry(book: Recording) {
 }
 
 function releaseAudio() {
+  detachAudio();
   activeChapter = undefined;
   wantsPlayback = false;
-  ready = false;
-  const previous = audio;
-  audio = undefined;
-  if (previous) {
-    previous.pause();
-    previous.removeAttribute("src");
-    previous.load();
-    previous.remove();
-  }
 }
 
 function clearSelection() {
