@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { runWindowsProcess } from "./windows-process.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
@@ -10,11 +10,6 @@ const compilerSha256 =
 const out = resolve("out");
 await mkdir(out, { recursive: true });
 const buildTools = await mkdtemp(join(out, "installer-tools-"));
-const options = /** @type {const} */ ({
-  stdio: "inherit",
-  windowsHide: true,
-  timeout: 15 * 60_000,
-});
 try {
   const response = await fetch(compilerRelease, {
     signal: AbortSignal.timeout(5 * 60_000),
@@ -26,7 +21,7 @@ try {
     throw new Error("Inno Setup compiler checksum mismatch.");
   const bootstrap = join(buildTools, "compiler-setup.exe");
   await writeFile(bootstrap, bytes);
-  execFileSync(
+  await runWindowsProcess(
     bootstrap,
     [
       "/PORTABLE=1",
@@ -37,10 +32,10 @@ try {
       "/NOICONS",
       `/DIR=${buildTools}`,
     ],
-    options,
+    { timeout: 15 * 60_000 },
   );
   const { version } = JSON.parse(await readFile("package.json", "utf8"));
-  const compile = spawnSync(
+  await runWindowsProcess(
     join(buildTools, "ISCC.exe"),
     [
       "--quiet",
@@ -48,14 +43,8 @@ try {
       `/DAppVersion=${version}`,
       "scripts/windows.iss",
     ],
-    { ...options, stdio: "pipe", encoding: "utf8" },
+    { timeout: 15 * 60_000, rejectDiagnostics: true },
   );
-  if (compile.error) throw compile.error;
-  const diagnostics = [compile.stdout, compile.stderr].join("").trim();
-  if (compile.status !== 0 || diagnostics)
-    throw new Error(
-      diagnostics || `Installer compiler exited with ${compile.status}.`,
-    );
 } finally {
   await rm(buildTools, { recursive: true, force: true, maxRetries: 3 });
 }
