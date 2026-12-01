@@ -10,6 +10,7 @@ import {
 
 const lantern = "The Lantern Keeper";
 const orchard = "The Winter Orchard";
+const crossing = "The Ferry Crossing";
 
 interface Session {
   app: ElectronApplication;
@@ -108,6 +109,80 @@ async function expectBookmark(page: Page, saved: number): Promise<void> {
     .poll(async () => Math.abs((await currentTime(page)) - saved))
     .toBeLessThanOrEqual(1);
 }
+
+test("a chaptered book crosses files, resumes the right chapter and stays finished on reopening", async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await page.getByRole("button", { name: crossing }).click();
+  const chapters = page.getByRole("list", { name: "Chapters" });
+  const buttons = chapters.getByRole("button");
+  await expect(buttons).toHaveText(["1. The Bell", "2. The Parcel"]);
+  await buttons.nth(1).click();
+  await expect(buttons.nth(1)).toHaveAttribute("aria-current", "true");
+  await expectRecording(page, crossing, 20.14);
+  await startAndHear(page);
+
+  // Seek back across the boundary while playing, then let the audio advance.
+  await seekThroughPlayer(page, 0.44);
+  await expect(buttons.first()).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("audio")).toHaveAttribute(
+    "src",
+    /crossing-1\.mp3$/,
+  );
+  await expect(buttons.nth(1)).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("audio")).toHaveAttribute(
+    "src",
+    /crossing-2\.mp3$/,
+  );
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(1);
+  await seekThroughPlayer(page, 0.75);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const bookmark = await currentTime(page);
+  await app.close();
+
+  const resumed = await launch();
+  await expectRecording(resumed.page, crossing, 20.14);
+  await expect(
+    resumed.page.getByRole("button", { name: "2. The Parcel" }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(resumed.page.locator("audio")).toHaveAttribute(
+    "src",
+    /crossing-2\.mp3$/,
+  );
+  await expectBookmark(resumed.page, bookmark);
+  await startAndHear(resumed.page, bookmark);
+  await seekThroughPlayer(resumed.page, 0.94);
+  await expect(
+    resumed.page.getByRole("button", { name: /The Ferry Crossing.*Finished/i }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      resumed.page
+        .locator("audio")
+        .evaluate((media: HTMLAudioElement) => media.ended && media.paused),
+    )
+    .toBe(true);
+  await resumed.app.close();
+
+  const finished = await launch();
+  await expect(
+    finished.page.getByRole("button", {
+      name: /The Ferry Crossing.*Finished/i,
+    }),
+  ).toBeVisible();
+  await finished.page
+    .getByRole("button", { name: "Play", exact: true })
+    .click();
+  await expect(finished.page.locator("audio")).toHaveAttribute(
+    "src",
+    /crossing-1\.mp3$/,
+  );
+  await expect.poll(() => currentTime(finished.page)).toBeGreaterThan(0.5);
+  await expect(
+    finished.page.getByRole("button", { name: crossing, exact: true }),
+  ).toBeVisible();
+});
 
 test("one press resumes the last-played recording and each book keeps its own place", async ({
   launch,

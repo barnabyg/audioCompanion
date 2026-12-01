@@ -18,7 +18,13 @@
       <section class="player" aria-labelledby="title">
         <div class="recording">
           <div id="jacket" class="jacket" aria-hidden="true"><span id="jacket-title"></span><div class="jacket-art"></div></div>
-          <div class="details"><p class="eyebrow">Audio recording</p><h1 id="title">Loading recording…</h1></div>
+          <div class="details">
+            <p class="eyebrow">Audio recording</p><h1 id="title">Loading recording…</h1>
+            <div id="chapter-panel" hidden>
+              <h2 id="chapters-title">Chapters</h2>
+              <ol id="chapters" aria-labelledby="chapters-title"></ol>
+            </div>
+          </div>
         </div>
         <div class="transport">
           <div class="timeline">
