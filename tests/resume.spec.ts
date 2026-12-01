@@ -69,12 +69,27 @@ async function expectRecording(
     .toBeCloseTo(duration, 0);
 }
 
-async function startAndHear(page: Page): Promise<void> {
+async function startAndHear(page: Page, bookmark?: number): Promise<void> {
   const initial = await currentTime(page);
+  const audio = page.locator("audio");
+  await audio.evaluate((media: HTMLAudioElement) => {
+    delete media.dataset.startedAt;
+    media.addEventListener(
+      "playing",
+      () => {
+        media.dataset.startedAt = String(media.currentTime);
+      },
+      { once: true },
+    );
+  });
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible();
+  const startedAt = Number.parseFloat(
+    (await audio.getAttribute("data-started-at")) ?? "",
+  );
+  expect(Math.abs(startedAt - (bookmark ?? initial))).toBeLessThanOrEqual(1);
   await expect.poll(() => currentTime(page)).toBeGreaterThan(initial + 0.5);
 }
 
@@ -125,7 +140,7 @@ test("one press resumes the last-played recording and each book keeps its own pl
   const second = await launch();
   await expectRecording(second.page, orchard, 45.56);
   await expectBookmark(second.page, savedB);
-  await startAndHear(second.page);
+  await startAndHear(second.page, savedB);
   const beforeSwitch = await currentTime(second.page);
   await second.page.getByRole("button", { name: new RegExp(lantern) }).click();
   await expectRecording(second.page, lantern, 52.01);
@@ -135,6 +150,9 @@ test("one press resumes the last-played recording and each book keeps its own pl
   const third = await launch();
   await expectRecording(third.page, orchard, 45.56);
   await expectBookmark(third.page, beforeSwitch);
+  await third.page.getByRole("button", { name: new RegExp(lantern) }).click();
+  await expectRecording(third.page, lantern, 52.01);
+  await startAndHear(third.page, savedA);
 });
 
 test("forced termination loses at most five seconds of actual playback", async ({
