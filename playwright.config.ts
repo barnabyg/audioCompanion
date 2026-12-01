@@ -19,8 +19,10 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   fullyParallel: true,
   maxFailures: process.env.CI ? 1 : 0,
-  timeout: 180_000,
-  globalTimeout: 900_000,
+  // The relaunch scenario starts three Windows processes and waits for each window.
+  timeout: 15 * 60_000,
+  globalTimeout: 20 * 60_000,
+  use: { actionTimeout: 30_000 },
   expect: { timeout: 30_000 },
   reporter: "list",
 });
