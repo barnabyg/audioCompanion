@@ -159,3 +159,43 @@ test("forced termination loses at most five seconds of actual playback", async (
     .toBeLessThanOrEqual(5);
   await startAndHear(second.page);
 });
+
+test("a failed bookmark write leaves playback usable and a later save recovers", async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await expectRecording(page, lantern, 52.01);
+  async function rejectWrites(enabled: boolean) {
+    await app.evaluate(({ app }, reject) => {
+      const sqlite = process.getBuiltinModule(
+        "node:sqlite",
+      ) as typeof import("node:sqlite");
+      const db = new sqlite.DatabaseSync(
+        `${app.getPath("userData")}/library.sqlite`,
+      );
+      try {
+        db.exec(
+          reject
+            ? "CREATE TRIGGER reject_save BEFORE INSERT ON progress BEGIN SELECT RAISE(ABORT, 'write failed'); END"
+            : "DROP TRIGGER reject_save",
+        );
+      } finally {
+        db.close();
+      }
+    }, enabled);
+  }
+  await rejectWrites(true);
+  await seekThroughPlayer(page, 0.3);
+  await expect(page.getByRole("status")).toHaveText(
+    "Your listening position could not be saved.",
+  );
+  await startAndHear(page);
+  await rejectWrites(false);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const saved = await currentTime(page);
+  await expect(page.getByRole("status")).toBeEmpty();
+  await app.close();
+  const reopened = await launch();
+  await expectRecording(reopened.page, lantern, 52.01);
+  await expectBookmark(reopened.page, saved);
+});

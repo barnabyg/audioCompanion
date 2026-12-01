@@ -15,6 +15,7 @@ const position = element<HTMLInputElement>("#position");
 const elapsed = element("#elapsed");
 const duration = element("#duration");
 const message = element("#message");
+const saveFailure = "Your listening position could not be saved.";
 
 const library = window.player.library();
 let audio: HTMLAudioElement | undefined;
@@ -38,8 +39,9 @@ function checkpoint(started = false) {
   selected.position = audio.currentTime;
   try {
     window.player.save(selected.id, selected.position, started);
+    if (message.textContent === saveFailure) message.textContent = "";
   } catch {
-    message.textContent = "Your listening position could not be saved.";
+    message.textContent = saveFailure;
   }
 }
 

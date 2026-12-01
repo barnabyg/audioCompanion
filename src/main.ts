@@ -68,8 +68,12 @@ function openLibrary() {
         event.returnValue = false;
         return;
       }
-      save.run(id, seconds, Number(started));
-      event.returnValue = true;
+      try {
+        save.run(id, seconds, Number(started));
+        event.returnValue = true;
+      } catch {
+        event.returnValue = false;
+      }
     },
   );
 }
