@@ -116,6 +116,10 @@ test("a chaptered book crosses files, resumes the right chapter and stays finish
   const { app, page } = await launch();
   await page.getByRole("button", { name: crossing }).click();
   const chapters = page.getByRole("list", { name: "Chapters" });
+  await expect(page.locator("#duration")).toHaveText("0:39");
+  expect(
+    Number(await page.getByRole("slider").getAttribute("max")),
+  ).toBeCloseTo(39.26, 1);
   const buttons = chapters.getByRole("button");
   await expect(buttons).toHaveText(["1. The Bell", "2. The Parcel"]);
   await buttons.nth(1).click();
@@ -150,6 +154,9 @@ test("a chaptered book crosses files, resumes the right chapter and stays finish
     /crossing-2\.mp3$/,
   );
   await expectBookmark(resumed.page, bookmark);
+  await expect(resumed.page.locator("#elapsed")).toHaveText(
+    `0:${Math.floor(19.121633 + bookmark)}`,
+  );
   await startAndHear(resumed.page, bookmark);
   await seekThroughPlayer(resumed.page, 0.94);
   await expect(
