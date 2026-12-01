@@ -1,0 +1,228 @@
+import { execFile } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { promisify } from "node:util";
+import {
+  expect,
+  test as base,
+  type ElectronApplication,
+  type Page,
+} from "@playwright/test";
+
+const lantern = "The Lantern Keeper";
+const orchard = "The Winter Orchard";
+
+interface Session {
+  app: ElectronApplication;
+  page: Page;
+}
+
+const test = base.extend<{ launch: () => Promise<Session> }>({
+  launch: async ({ playwright }, use, testInfo) => {
+    const profile = testInfo.outputPath("listener");
+    await mkdir(profile, { recursive: true });
+    const applications = new Set<ElectronApplication>();
+
+    try {
+      await use(async () => {
+        const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
+        const app = await playwright._electron.launch({
+          ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
+          env: { ...process.env, AUDIOCOMPANION_USER_DATA: profile },
+          timeout: 90_000,
+        });
+        applications.add(app);
+        app.once("close", () => applications.delete(app));
+        const page = await app.firstWindow();
+        return { app, page };
+      });
+    } finally {
+      await Promise.all(Array.from(applications, (app) => app.close()));
+    }
+  },
+});
+
+async function currentTime(page: Page): Promise<number> {
+  return page
+    .locator("audio")
+    .evaluate((audio: HTMLAudioElement) => audio.currentTime);
+}
+
+async function expectRecording(
+  page: Page,
+  title: string,
+  duration: number,
+): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(
+    page.getByRole("button", { name: "Play", exact: true }),
+  ).toBeEnabled();
+  await expect
+    .poll(() =>
+      page
+        .locator("audio")
+        .evaluate((audio: HTMLAudioElement) =>
+          audio.readyState >= HTMLMediaElement.HAVE_METADATA && audio.paused
+            ? audio.duration
+            : 0,
+        ),
+    )
+    .toBeCloseTo(duration, 0);
+}
+
+async function startAndHear(page: Page, bookmark?: number): Promise<void> {
+  const initial = await currentTime(page);
+  const audio = page.locator("audio");
+  await audio.evaluate((media: HTMLAudioElement) => {
+    delete media.dataset.startedAt;
+    media.addEventListener(
+      "playing",
+      () => {
+        media.dataset.startedAt = String(media.currentTime);
+      },
+      { once: true },
+    );
+  });
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  const startedAt = Number.parseFloat(
+    (await audio.getAttribute("data-started-at")) ?? "",
+  );
+  expect(Math.abs(startedAt - (bookmark ?? initial))).toBeLessThanOrEqual(1);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(initial + 0.5);
+}
+
+async function seekThroughPlayer(page: Page, fraction: number): Promise<void> {
+  const slider = page.getByRole("slider", { name: "Playback position" });
+  const box = await slider.boundingBox();
+  if (!box) throw new Error("Playback position slider is not visible");
+  await slider.click({
+    position: { x: box.width * fraction, y: box.height / 2 },
+  });
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(5);
+}
+
+async function expectBookmark(page: Page, saved: number): Promise<void> {
+  await expect
+    .poll(async () => Math.abs((await currentTime(page)) - saved))
+    .toBeLessThanOrEqual(1);
+}
+
+test("one press resumes the last-played recording and each book keeps its own place", async ({
+  launch,
+}) => {
+  const first = await launch();
+  // Hold periodic JavaScript timers while the native audio clock runs. This
+  // isolates the clean-exit save from the crash recovery checkpoint.
+  await first.page.clock.install({ time: new Date("2025-01-01T00:00:00Z") });
+  await first.page.reload();
+  await first.page.clock.pauseAt(new Date("2025-01-01T00:01:00Z"));
+  await first.page.getByRole("button", { name: new RegExp(lantern) }).click();
+  await expectRecording(first.page, lantern, 52.01);
+  await seekThroughPlayer(first.page, 0.24);
+  await startAndHear(first.page);
+  await first.page.getByRole("button", { name: "Pause", exact: true }).click();
+  const savedA = await currentTime(first.page);
+
+  await first.page.getByRole("button", { name: new RegExp(orchard) }).click();
+  await expectRecording(first.page, orchard, 45.56);
+  await seekThroughPlayer(first.page, 0.6);
+  const playStart = await currentTime(first.page);
+  await startAndHear(first.page);
+  await expect
+    .poll(() => currentTime(first.page))
+    .toBeGreaterThan(playStart + 2);
+  const savedB = await currentTime(first.page);
+  expect(savedB - savedA).toBeGreaterThan(5);
+  await first.app.close();
+
+  const second = await launch();
+  await expectRecording(second.page, orchard, 45.56);
+  await expectBookmark(second.page, savedB);
+  await startAndHear(second.page, savedB);
+  const beforeSwitch = await currentTime(second.page);
+  await second.page.getByRole("button", { name: new RegExp(lantern) }).click();
+  await expectRecording(second.page, lantern, 52.01);
+  await expectBookmark(second.page, savedA);
+  await second.app.close();
+
+  const third = await launch();
+  await expectRecording(third.page, orchard, 45.56);
+  await expectBookmark(third.page, beforeSwitch);
+  await third.page.getByRole("button", { name: new RegExp(lantern) }).click();
+  await expectRecording(third.page, lantern, 52.01);
+  await startAndHear(third.page, savedA);
+});
+
+test("forced termination loses at most five seconds of actual playback", async ({
+  launch,
+}) => {
+  const first = await launch();
+  await first.page.getByRole("button", { name: new RegExp(orchard) }).click();
+  await expectRecording(first.page, orchard, 45.56);
+  await startAndHear(first.page);
+  await expect
+    .poll(() => currentTime(first.page), { timeout: 45_000 })
+    .toBeGreaterThan(8);
+  const atTermination = await currentTime(first.page);
+  const pid = first.app.process().pid;
+  if (pid === undefined) throw new Error("Electron process has no PID");
+
+  // Kill the test-owned Windows process tree, bypassing Electron's quit handlers.
+  await Promise.all([
+    first.app.waitForEvent("close"),
+    promisify(execFile)("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {
+      timeout: 30_000,
+    }),
+  ]);
+
+  const second = await launch();
+  await expectRecording(second.page, orchard, 45.56);
+  await expect
+    .poll(async () =>
+      Math.abs((await currentTime(second.page)) - atTermination),
+    )
+    .toBeLessThanOrEqual(5);
+  await startAndHear(second.page);
+});
+
+test("a failed bookmark write leaves playback usable and a later save recovers", async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await expectRecording(page, lantern, 52.01);
+  async function rejectWrites(enabled: boolean) {
+    await app.evaluate(({ app }, reject) => {
+      const sqlite = process.getBuiltinModule(
+        "node:sqlite",
+      ) as typeof import("node:sqlite");
+      const db = new sqlite.DatabaseSync(
+        `${app.getPath("userData")}/library.sqlite`,
+      );
+      try {
+        db.exec(
+          reject
+            ? "CREATE TRIGGER reject_save BEFORE INSERT ON progress BEGIN SELECT RAISE(ABORT, 'write failed'); END"
+            : "DROP TRIGGER reject_save",
+        );
+      } finally {
+        db.close();
+      }
+    }, enabled);
+  }
+  await rejectWrites(true);
+  await seekThroughPlayer(page, 0.3);
+  await expect(page.getByRole("status")).toHaveText(
+    "Your listening position could not be saved.",
+  );
+  await startAndHear(page);
+  await rejectWrites(false);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const saved = await currentTime(page);
+  await expect(page.getByRole("status")).toBeEmpty();
+  await app.close();
+  const reopened = await launch();
+  await expectRecording(reopened.page, lantern, 52.01);
+  await expectBookmark(reopened.page, saved);
+});

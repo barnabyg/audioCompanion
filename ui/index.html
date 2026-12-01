@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self';">
+    <title>audioCompanion</title>
+    <link rel="stylesheet" href="./library.css">
+    <script defer src="../dist/renderer.js"></script>
+  </head>
+  <body>
+    <header><span class="brand-symbol" aria-hidden="true">♪</span><span>audio<strong>Companion</strong></span></header>
+    <main>
+      <aside aria-labelledby="library-title">
+        <h2 id="library-title">Library</h2>
+        <ul id="shelf"></ul>
+      </aside>
+      <section class="player" aria-labelledby="title">
+        <div class="recording">
+          <div id="jacket" class="jacket" aria-hidden="true"><span id="jacket-title"></span><div class="jacket-art"></div></div>
+          <div class="details"><p class="eyebrow">Audio recording</p><h1 id="title">Loading recording…</h1></div>
+        </div>
+        <div class="transport">
+          <div class="timeline">
+            <label class="visually-hidden" for="position">Playback position</label>
+            <input id="position" type="range" min="0" max="0" step="0.1" value="0" disabled>
+            <div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+          </div>
+          <button class="play" id="play" type="button" disabled><span aria-hidden="true" id="play-icon">▶</span><span id="play-label">Play</span></button>
+          <p role="status" id="message"></p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
