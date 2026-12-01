@@ -11,7 +11,9 @@ permissions:
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 60
+    # Source tests (20m), compiler download/setup/build (35m), installed suite
+    # and uninstall (60m), plus npm, analysis, packaging and diagnostics.
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -29,7 +31,8 @@ jobs:
   clean-install:
     needs: verify
     runs-on: windows-latest
-    timeout-minutes: 20
+    # Install/uninstall (15m each), startup (3m), shutdown and artifact transfer.
+    timeout-minutes: 50
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -38,24 +41,34 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $installer = Start-Process ./audioCompanion-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait -WindowStyle Hidden
-          if ($installer.ExitCode -ne 0) { throw "Setup exited with $($installer.ExitCode)" }
+          function Invoke-Setup([string]$Path) {
+            $process = Start-Process $Path -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -WindowStyle Hidden
+            if (!$process.WaitForExit(15 * 60 * 1000)) {
+              $process.Kill($true)
+              throw "$Path exceeded its 15-minute limit"
+            }
+            if ($process.ExitCode -ne 0) { throw "$Path exited with $($process.ExitCode)" }
+          }
+          Invoke-Setup ./audioCompanion-Setup-x64.exe
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/audioCompanion'
-          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'audioCompanion/audioCompanion.lnk'
-          if (!(Test-Path -LiteralPath $shortcut)) { throw "Missing Start menu shortcut" }
-          $player = Start-Process (Join-Path $appDir 'audioCompanion.exe') -PassThru
           try {
-            $deadline = (Get-Date).AddMinutes(3)
-            while ($player.MainWindowTitle -ne 'audioCompanion') {
-              if ($player.HasExited -or (Get-Date) -ge $deadline) { throw "Installed player did not open" }
-              Start-Sleep -Milliseconds 500
-              $player.Refresh()
+            $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'audioCompanion/audioCompanion.lnk'
+            if (!(Test-Path -LiteralPath $shortcut)) { throw "Missing Start menu shortcut" }
+            $player = Start-Process (Join-Path $appDir 'audioCompanion.exe') -PassThru
+            try {
+              $deadline = (Get-Date).AddMinutes(3)
+              while ($player.MainWindowTitle -ne 'audioCompanion') {
+                if ($player.HasExited -or (Get-Date) -ge $deadline) { throw "Installed player did not open" }
+                Start-Sleep -Milliseconds 500
+                $player.Refresh()
+              }
+            } finally {
+              if (!$player.HasExited) {
+                [void]$player.CloseMainWindow()
+                if (!$player.WaitForExit(90000)) { $player.Kill($true); throw "Installed player did not close" }
+              }
             }
           } finally {
-            if (!$player.HasExited) {
-              [void]$player.CloseMainWindow()
-              if (!$player.WaitForExit(90000)) { $player.Kill($true); throw "Installed player did not close" }
-            }
-            $uninstaller = Start-Process (Join-Path $appDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait -WindowStyle Hidden
-            if ($uninstaller.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $appDir 'audioCompanion.exe'))) { throw "Uninstall failed" }
+            Invoke-Setup (Join-Path $appDir 'unins000.exe')
+            if (Test-Path -LiteralPath (Join-Path $appDir 'audioCompanion.exe')) { throw "Uninstall failed" }
           }
