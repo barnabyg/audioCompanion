@@ -236,7 +236,7 @@ function selectRecording(book: Recording) {
   cue(book, book.position);
 }
 
-for (const book of library.recordings) {
+function addShelfEntry(book: Recording) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
@@ -249,11 +249,81 @@ for (const book of library.recordings) {
   finished.className = "finished";
   finished.hidden = !book.finished;
   finished.textContent = "Finished";
-  button.append(spine, book.title, finished);
+  const label = document.createElement("span");
+  label.textContent = book.title;
+  if (book.reader !== undefined) {
+    const edition = document.createElement("small");
+    edition.className = "edition";
+    edition.textContent = [
+      book.reader,
+      `Recording ${book.id.split(":").at(-1)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    label.append(edition);
+  }
+  button.append(spine, label, finished);
   button.addEventListener("click", () => selectRecording(book));
   item.append(button);
   shelf.append(item);
 }
+
+for (const book of library.recordings) addShelfEntry(book);
+
+const downloadState = new Map<string, string>();
+let downloadControls:
+  | { id: string; button: HTMLButtonElement; status: HTMLElement }
+  | undefined;
+const downloadFailed = "Download failed. Try again.";
+
+function updateDownloadStatus(id: string) {
+  if (downloadControls?.id !== id) return;
+  const { button, status } = downloadControls;
+  const present = library.recordings.some((recording) => recording.id === id);
+  const state = downloadState.get(id);
+  button.hidden = present;
+  button.disabled = Boolean(state && state !== downloadFailed);
+  status.textContent = present ? "Available offline" : (state ?? "");
+}
+window.player.onDownloadProgress((id, status) => {
+  downloadState.set(id, status);
+  updateDownloadStatus(id);
+});
+document.addEventListener("catalogue-detail", (event) => {
+  const book = (event as CustomEvent<CatalogueDetail>).detail;
+  const id = `${book.source}:${book.id}`;
+  const actions = element("#detail-actions");
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Download";
+  actions.replaceChildren(button, status);
+  downloadControls = { id, status, button };
+  updateDownloadStatus(id);
+  if (!book.tracks.length) {
+    button.hidden = true;
+    if (!status.textContent) status.textContent = "Audio unavailable";
+    return;
+  }
+  button.addEventListener("click", async () => {
+    downloadState.set(id, "Preparing download…");
+    updateDownloadStatus(id);
+    try {
+      await window.player.download(book.id);
+      for (const entry of window.player.library().recordings) {
+        if (!library.recordings.some((existing) => existing.id === entry.id)) {
+          library.recordings.push(entry);
+          addShelfEntry(entry);
+        }
+      }
+      downloadState.delete(id);
+    } catch {
+      downloadState.set(id, downloadFailed);
+    }
+    updateDownloadStatus(id);
+  });
+});
 
 play.addEventListener("click", () => {
   const media = audio;

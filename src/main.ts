@@ -1,8 +1,15 @@
-import { app, BrowserWindow, ipcMain, net } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  net,
+  type IpcMainInvokeEvent,
+} from "electron";
 import { createCatalogueSource } from "./catalogue";
 import { join, isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import { openDownloads } from "./downloads";
 
 import { readAudioChapters } from "./audio-chapters";
 
@@ -56,7 +63,7 @@ const catalogue = createCatalogueSource((url, options) =>
   net.fetch(url, options),
 );
 
-function openLibrary() {
+async function openLibrary() {
   ipcMain.handle("catalogue:list", (event, query: CatalogueQuery) => {
     if (
       event.senderFrame !== mainWindow?.webContents.mainFrame ||
@@ -69,7 +76,7 @@ function openLibrary() {
       throw new Error("Invalid catalogue request.");
     return catalogue.list(query);
   });
-  ipcMain.handle("catalogue:detail", (event, id: string) => {
+  function lookupRecording(event: IpcMainInvokeEvent, id: unknown) {
     if (
       event.senderFrame !== mainWindow?.webContents.mainFrame ||
       typeof id !== "string" ||
@@ -77,9 +84,21 @@ function openLibrary() {
     )
       throw new Error("Invalid recording.");
     return catalogue.detail(id);
-  });
-
+  }
+  ipcMain.handle("catalogue:detail", lookupRecording);
   database = new DatabaseSync(join(app.getPath("userData"), "library.sqlite"));
+  const downloads = await openDownloads(app.getPath("userData"), database);
+  ipcMain.handle("library:download", async (event, id: unknown) => {
+    const book = await lookupRecording(event, id);
+    await downloads.download(book, (status) => {
+      if (!event.sender.isDestroyed())
+        event.sender.send(
+          "library:download-progress",
+          `${book.source}:${book.id}`,
+          status,
+        );
+    });
+  });
   database.exec(`
     CREATE TABLE IF NOT EXISTS progress (
       recording TEXT PRIMARY KEY,
@@ -117,14 +136,16 @@ function openLibrary() {
       return;
     }
     event.returnValue = {
-      recordings: recordings.map((book) => {
-        const progress = read.get(book.id);
-        return {
-          ...book,
-          position: Number(progress?.seconds ?? 0),
-          finished: progress?.finished === 1,
-        };
-      }),
+      recordings: [...recordings, ...downloads.recordings.values()].map(
+        (book) => {
+          const progress = read.get(book.id);
+          return {
+            ...book,
+            position: Number(progress?.seconds ?? 0),
+            finished: progress?.finished === 1,
+          };
+        },
+      ),
       currentId: String(last.get()?.recording ?? "lantern"),
     } satisfies Library;
   });
@@ -139,8 +160,9 @@ function openLibrary() {
     ) => {
       if (
         event.senderFrame !== mainWindow?.webContents.mainFrame ||
-        !recordings.some((book) => book.id === id) ||
         typeof id !== "string" ||
+        (!downloads.recordings.has(id) &&
+          !recordings.some((book) => book.id === id)) ||
         typeof seconds !== "number" ||
         !Number.isFinite(seconds) ||
         seconds < 0 ||
@@ -201,7 +223,7 @@ if (app.requestSingleInstanceLock()) {
         title,
       ),
     });
-    openLibrary();
+    await openLibrary();
     createWindow();
   });
   app.on("window-all-closed", () => app.quit());

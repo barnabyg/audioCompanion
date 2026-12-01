@@ -47,6 +47,12 @@ From the repository root, launch the player with `.\run.bat` while connected to 
 
 Discover uses the [LibriVox catalogue API](https://librivox.org/api/info). Its offline tests use section metadata checked against the solo [Secret Garden](https://librivox.org/api/feed/audiobooks/?id=56&extended=1&format=json) and multi-reader [This Side of Paradise](https://librivox.org/api/feed/audiobooks/?id=55&extended=1&format=json) recordings.
 
+## Download and resume offline
+
+From PowerShell 7 in the repository root, run `.\run.bat`. While online, pause a book, open **Discover**, select a multi-chapter recording and choose **Download**. Track progress appears in its details. When it says **Available offline**, return to **Library**. Your paused book should still be selected.
+
+Disconnect, choose the downloaded reading and press **Play**. Move the timeline near the end of its first chapter and listen across the boundary. Close the app in the second chapter, reopen it offline using the same command and press **Play**. The same reading should resume at your saved sentence. A second edition has its own shelf entry and bookmark.
+
 ## Verify and package
 
 Run `npm.cmd run verify` on Windows for the repository checks, desktop tests and packaged-player checks. After `npm.cmd run package`, launch `out/audioCompanion-win32-x64/audioCompanion.exe` directly. The package is a directory; keep the executable and its supporting files together.

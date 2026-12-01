@@ -116,6 +116,13 @@ input:focus-visible {
   border-left: 4px solid #6d3a25;
   border-radius: 1px 3px 3px 1px;
 }
+.edition {
+  display: block;
+  margin-top: 0.25em;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #49564d;
+}
 .orchard .spine {
   background: #4c6653;
   border-color: #324c3c;

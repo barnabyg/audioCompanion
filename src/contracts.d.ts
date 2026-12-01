@@ -10,6 +10,7 @@ interface Chapter {
 interface Recording {
   id: string;
   title: string;
+  reader?: string;
   chapters: Chapter[];
   position: number;
   finished: boolean;
@@ -44,6 +45,8 @@ interface CataloguePage {
 interface PlayerBridge {
   catalogue(query: CatalogueQuery): Promise<CataloguePage>;
   detail(id: string): Promise<CatalogueDetail>;
+  download(id: string): Promise<void>;
+  onDownloadProgress(listener: (id: string, status: string) => void): void;
   library(): Library;
   save(id: string, position: number, finished: boolean, started: boolean): void;
 }
