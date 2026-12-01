@@ -1,6 +1,6 @@
 # audioCompanion
 
-audioCompanion is a Windows desktop audiobook player. The first playable build includes two short spoken recordings, *The Lantern Keeper* and *The Winter Orchard*. Open the app and press **Play** to continue the recording you last played. Choosing another title on the shelf lets you look at its saved position before playing it.
+audioCompanion is a Windows desktop audiobook player. It includes three short spoken recordings, *The Lantern Keeper*, *The Winter Orchard* and *The Ferry Crossing*. Open the app and press **Play** to continue the recording you last played. Choosing another title on the shelf lets you look at its saved position before playing it.
 
 ## Run on Windows
 
@@ -18,6 +18,14 @@ The player stores progress in a local SQLite database under the current Windows 
 2. Select *The Winter Orchard*, press **Play**, and close the window partway through the story while it is playing.
 3. Launch again. *The Winter Orchard* should be selected and paused. Press **Play** once. It should continue from the words you last heard, within one second.
 4. Select *The Lantern Keeper* and press **Play**. It should continue from its own sentence. To check recovery, let playback continue for ten seconds, end the app's process tree using Task Manager, then reopen it. At most five seconds of listening should repeat.
+
+## Check chapter playback by ear
+
+To check chapter playback on Windows, run `.\run.bat` from the repository root and select *The Ferry Crossing*.
+
+1. Select **2. The Parcel** and press **Play**. You should hear its title spoken. With playback running, drag the timeline back to **0:16**. **1. The Bell** should be highlighted, then **2. The Parcel** should take over at **0:19** and play automatically.
+2. Close the window during the second chapter and launch again. **2. The Parcel** should be highlighted. Press **Play** to continue from the sentence where you left off.
+3. Let the recording end. Its shelf entry should show **Finished**, including after reopening. Press **Play** to hear chapter one again.
 
 ## Verify and package
 

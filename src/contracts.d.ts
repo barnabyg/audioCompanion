@@ -1,8 +1,16 @@
+interface Chapter {
+  title: string;
+  audioUrl: string;
+  start: number;
+  end: number;
+}
+
 interface Recording {
   id: string;
   title: string;
-  audioUrl: string;
+  chapters: Chapter[];
   position: number;
+  finished: boolean;
 }
 
 interface Library {
@@ -12,7 +20,7 @@ interface Library {
 
 interface PlayerBridge {
   library(): Library;
-  save(id: string, position: number, started: boolean): void;
+  save(id: string, position: number, finished: boolean, started: boolean): void;
 }
 
 interface Window {

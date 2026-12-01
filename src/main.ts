@@ -3,9 +3,42 @@ import { join, isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
+function chapters(
+  tracks: [file: string, title: string, seconds: number][],
+): Chapter[] {
+  let end = 0;
+  return tracks.map(([file, title, seconds]) => {
+    const start = end;
+    end += seconds;
+    return {
+      title,
+      audioUrl: pathToFileURL(join(__dirname, "../fixtures", file)).href,
+      start,
+      end,
+    };
+  });
+}
+
+// Durations come from the bundled MP3s, in seconds on the book's timeline.
 const recordings = [
-  { id: "lantern", title: "The Lantern Keeper" },
-  { id: "orchard", title: "The Winter Orchard" },
+  {
+    id: "lantern",
+    title: "The Lantern Keeper",
+    chapters: chapters([["lantern.mp3", "The Lantern Keeper", 52.009796]]),
+  },
+  {
+    id: "orchard",
+    title: "The Winter Orchard",
+    chapters: chapters([["orchard.mp3", "The Winter Orchard", 45.557551]]),
+  },
+  {
+    id: "crossing",
+    title: "The Ferry Crossing",
+    chapters: chapters([
+      ["crossing-1.mp3", "The Bell", 19.121633],
+      ["crossing-2.mp3", "The Parcel", 20.140408],
+    ]),
+  },
 ];
 const page = join(__dirname, "../ui/index.html");
 const dataDirectory = process.env.AUDIOCOMPANION_USER_DATA;
@@ -25,16 +58,27 @@ function openLibrary() {
       play_order INTEGER NOT NULL
     )
   `);
+  if (
+    !database
+      .prepare("PRAGMA table_info(progress)")
+      .all()
+      .some((column) => column.name === "finished")
+  ) {
+    database.exec(
+      "ALTER TABLE progress ADD COLUMN finished INTEGER NOT NULL DEFAULT 0",
+    );
+  }
   const read = database.prepare(
-    "SELECT seconds FROM progress WHERE recording = ?",
+    "SELECT seconds, finished FROM progress WHERE recording = ?",
   );
   const last = database.prepare(
     "SELECT recording FROM progress WHERE play_order > 0 ORDER BY play_order DESC LIMIT 1",
   );
   const save = database.prepare(`
-    INSERT INTO progress(recording, seconds, play_order)
-    VALUES (?, ?, CASE WHEN ? THEN (SELECT COALESCE(MAX(play_order), 0) + 1 FROM progress) ELSE 0 END)
+    INSERT INTO progress(recording, seconds, finished, play_order)
+    VALUES (?, ?, ?, CASE WHEN ? THEN (SELECT COALESCE(MAX(play_order), 0) + 1 FROM progress) ELSE 0 END)
     ON CONFLICT(recording) DO UPDATE SET seconds = excluded.seconds,
+      finished = excluded.finished,
       play_order = CASE WHEN excluded.play_order > 0 THEN excluded.play_order ELSE progress.play_order END
   `);
 
@@ -44,18 +88,26 @@ function openLibrary() {
       return;
     }
     event.returnValue = {
-      recordings: recordings.map(({ id, title }) => ({
-        id,
-        title,
-        audioUrl: pathToFileURL(join(__dirname, `../fixtures/${id}.mp3`)).href,
-        position: Number(read.get(id)?.seconds ?? 0),
-      })),
+      recordings: recordings.map((book) => {
+        const progress = read.get(book.id);
+        return {
+          ...book,
+          position: Number(progress?.seconds ?? 0),
+          finished: progress?.finished === 1,
+        };
+      }),
       currentId: String(last.get()?.recording ?? "lantern"),
     } satisfies Library;
   });
   ipcMain.on(
     "library:save",
-    (event, id: unknown, seconds: unknown, started: unknown) => {
+    (
+      event,
+      id: unknown,
+      seconds: unknown,
+      finished: unknown,
+      started: unknown,
+    ) => {
       if (
         event.senderFrame !== mainWindow?.webContents.mainFrame ||
         !recordings.some((book) => book.id === id) ||
@@ -63,13 +115,14 @@ function openLibrary() {
         typeof seconds !== "number" ||
         !Number.isFinite(seconds) ||
         seconds < 0 ||
+        typeof finished !== "boolean" ||
         typeof started !== "boolean"
       ) {
         event.returnValue = false;
         return;
       }
       try {
-        save.run(id, seconds, Number(started));
+        save.run(id, seconds, Number(finished), Number(started));
         event.returnValue = true;
       } catch {
         event.returnValue = false;
