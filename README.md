@@ -69,7 +69,7 @@ Disconnect, choose the downloaded reading and press **Play**. Move the timeline 
 
 ## Cancel and retry a download
 
-From the repository root, run `.\run.bat` while online. In **Discover**, start a multi-chapter recording and select **Cancel download** during a transfer. The recording should stay off the shelf and **Retry download** should become available. Retry, close the app during the transfer, and reopen it with the same command. Select that recording in Discover and retry again. After it says **Available offline**, the Library should contain one playable copy. A retry downloads the recording from the beginning.
+From the repository root, run `.\run.bat` while online. In **Discover**, start a multi-chapter recording and open another recording or return to **Library** while it downloads. Select **Cancel download** in the active transfer row. The control stays available even if the catalogue stops responding. The recording should stay off the shelf and **Retry download** should become available. Retry, close the app during the transfer, and reopen it with the same command. Select that recording in Discover and retry again. After it says **Available offline**, the Library should contain one playable copy. A retry downloads the recording from the beginning.
 
 ## Free space and return to a recording
 

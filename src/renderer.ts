@@ -253,7 +253,7 @@ function selectRecording(book: Recording) {
   element(".transport").hidden = !last;
   if (!last) {
     releaseAudio();
-    showDownloadActions(shelfDownload, book.id, true);
+    showDownloadActions(shelfDownload, book.id, book.title, true);
     return;
   }
   position.max = String(last.end);
@@ -416,41 +416,30 @@ window.player.onDownloadProgress((id, status) => {
 document.addEventListener("catalogue-detail", (event) => {
   const book = (event as CustomEvent<CatalogueDetail>).detail;
   const id = `${book.source}:${book.id}`;
-  showDownloadActions(element("#detail-actions"), id, book.tracks.length > 0);
+  showDownloadActions(
+    element("#detail-actions"),
+    id,
+    book.title,
+    book.tracks.length > 0,
+  );
 });
-function showDownloadActions(
-  actions: HTMLElement,
-  id: string,
-  requestable: boolean,
-) {
-  const status = document.createElement("p");
+function addActiveDownload(id: string, title: string) {
+  const list = element("#active-downloads");
+  const row = document.createElement("li");
+  const name = document.createElement("strong");
+  name.textContent = `${title} · Recording ${id.split(":").at(-1)}`;
+  const status = document.createElement("span");
   status.setAttribute("role", "status");
-  const button = document.createElement("button");
-  button.type = "button";
   const cancel = document.createElement("button");
   cancel.type = "button";
   cancel.textContent = "Cancel download";
-  actions.replaceChildren(button, cancel, status);
-  downloadControls.set(actions, () => {
-    const known = library.recordings.find((recording) => recording.id === id);
-    const present = Boolean(known?.chapters.length);
+  row.append(name, status, cancel);
+  list.append(row);
+  downloadControls.set(row, () => {
     const state = downloadState.get(id);
-    button.hidden = present || !requestable;
-    button.disabled = Boolean(state && state.phase !== "retry");
-    button.textContent =
-      state?.phase === "retry"
-        ? "Retry download"
-        : known
-          ? "Download again"
-          : "Download";
-    cancel.hidden = present || !state || state.phase === "retry";
+    status.textContent = state?.message ?? "";
     cancel.disabled = state?.phase === "cancelling";
-    status.textContent = present
-      ? "Available offline"
-      : (state?.message ??
-        (!requestable ? "Audio unavailable" : known ? "Download needed" : ""));
   });
-  updateDownloadStatus();
   cancel.addEventListener("click", async () => {
     downloadState.set(id, {
       phase: "cancelling",
@@ -469,7 +458,43 @@ function showDownloadActions(
       }
     }
   });
+  return row;
+}
+
+function showDownloadActions(
+  actions: HTMLElement,
+  id: string,
+  title: string,
+  requestable: boolean,
+) {
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const button = document.createElement("button");
+  button.type = "button";
+  actions.replaceChildren(button, status);
+  downloadControls.set(actions, () => {
+    const known = library.recordings.find((recording) => recording.id === id);
+    const present = Boolean(known?.chapters.length);
+    const state = downloadState.get(id);
+    const transferring =
+      state?.phase === "active" || state?.phase === "cancelling";
+    button.hidden = present || !requestable || transferring;
+    button.textContent =
+      state?.phase === "retry"
+        ? "Retry download"
+        : known
+          ? "Download again"
+          : "Download";
+    if (transferring) status.textContent = "";
+    else if (present) status.textContent = "Available offline";
+    else
+      status.textContent =
+        state?.message ??
+        (!requestable ? "Audio unavailable" : known ? "Download needed" : "");
+  });
+  updateDownloadStatus();
   button.addEventListener("click", async () => {
+    const transfer = addActiveDownload(id, title);
     downloadState.set(id, { phase: "active", message: "Preparing download…" });
     updateDownloadStatus();
     try {
@@ -489,6 +514,8 @@ function showDownloadActions(
         message: "Download failed. Try again.",
       });
     } finally {
+      downloadControls.delete(transfer);
+      transfer.remove();
       updateDownloadStatus();
     }
   });

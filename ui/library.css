@@ -137,6 +137,20 @@ input:focus-visible {
 .player[hidden] {
   display: none;
 }
+#active-downloads li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  padding: 0.6rem 2rem;
+  background: #e5ebe2;
+}
+#active-downloads li + li {
+  margin-top: 0;
+}
+#active-downloads button {
+  margin-left: auto;
+}
 #archive {
   margin: 1.5rem 0.75rem;
 }
