@@ -89,10 +89,11 @@ function highlightChapter(book: Recording, chapter: Chapter) {
   for (const [index, button] of chapterList
     .querySelectorAll("button")
     .entries()) {
-    button.setAttribute(
-      "aria-current",
-      String(book.chapters[index] === chapter),
-    );
+    const current = book.chapters[index] === chapter;
+    button.setAttribute("aria-current", String(current));
+    if (current && chapterList.scrollHeight > chapterList.clientHeight) {
+      button.scrollIntoView({ block: "nearest" });
+    }
   }
 }
 
