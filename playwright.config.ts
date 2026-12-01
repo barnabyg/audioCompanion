@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
 
 // Playwright forces worker colors. Translate NO_COLOR before workers inherit
@@ -6,12 +5,6 @@ import { defineConfig } from "@playwright/test";
 if (process.env.NO_COLOR) {
   process.env.FORCE_COLOR = "0";
   Reflect.deleteProperty(process.env, "NO_COLOR");
-}
-
-if (process.env.npm_lifecycle_event === "test:package") {
-  process.env.AUDIOCOMPANION_EXECUTABLE = resolve(
-    "out/audioCompanion-win32-x64/audioCompanion.exe",
-  );
 }
 
 export default defineConfig({

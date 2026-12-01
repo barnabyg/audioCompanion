@@ -22,6 +22,40 @@ jobs:
       - run: npm.cmd run verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: audioCompanion-win32-x64
-          path: out/audioCompanion-win32-x64/
+          name: audioCompanion-Windows-installer
+          path: out/audioCompanion-Setup-x64.exe
           if-no-files-found: error
+
+  clean-install:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: audioCompanion-Windows-installer
+      - name: Install and start the player without the build checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Start-Process ./audioCompanion-Setup-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait -WindowStyle Hidden
+          if ($installer.ExitCode -ne 0) { throw "Setup exited with $($installer.ExitCode)" }
+          $appDir = Join-Path $env:LOCALAPPDATA 'Programs/audioCompanion'
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'audioCompanion/audioCompanion.lnk'
+          if (!(Test-Path -LiteralPath $shortcut)) { throw "Missing Start menu shortcut" }
+          $player = Start-Process (Join-Path $appDir 'audioCompanion.exe') -PassThru -WindowStyle Hidden
+          try {
+            $deadline = (Get-Date).AddMinutes(3)
+            while ($player.MainWindowTitle -ne 'audioCompanion') {
+              if ($player.HasExited -or (Get-Date) -ge $deadline) { throw "Installed player did not open" }
+              Start-Sleep -Milliseconds 500
+              $player.Refresh()
+            }
+          } finally {
+            if (!$player.HasExited) {
+              [void]$player.CloseMainWindow()
+              if (!$player.WaitForExit(90000)) { $player.Kill($true); throw "Installed player did not close" }
+            }
+            $uninstaller = Start-Process (Join-Path $appDir 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait -WindowStyle Hidden
+            if ($uninstaller.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $appDir 'audioCompanion.exe'))) { throw "Uninstall failed" }
+          }

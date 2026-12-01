@@ -2,7 +2,17 @@
 
 audioCompanion is a Windows desktop audiobook player. It includes four short spoken recordings, *The Lantern Keeper*, *The Winter Orchard*, *The Ferry Crossing* and *Harbour Signals*. Open the app and press **Play** to continue the recording you last played. Choosing another title on the shelf lets you look at its saved position before playing it.
 
-## Run on Windows
+## Install on Windows
+
+Download and extract the **audioCompanion-Windows-installer** artifact from a successful Windows player workflow. In PowerShell 7, run this command from the folder containing the installer.
+
+```powershell
+.\audioCompanion-Setup-x64.exe
+```
+
+Choose **Launch audioCompanion** on the last installer page. After installation, open **audioCompanion** from the Start menu. The installer includes the player and its runtime. **Settings → Apps → Installed apps** can uninstall it. Downloads and listening positions stay in the listener’s Windows profile.
+
+## Run from source on Windows
 
 Install 64-bit Node.js 24 LTS (24.13 or newer within the 24.x series), then double-click **run.bat** in the repository folder. On first launch it installs the dependencies. On later launches it reuses them, builds the current source and opens the player. You can also launch it from PowerShell in the repository root:
 
@@ -67,4 +77,12 @@ From the repository root, run `.\run.bat`. Download two readings of the same tit
 
 ## Verify and package
 
-Run `npm.cmd run verify` on Windows for the repository checks, desktop tests and packaged-player checks. After `npm.cmd run package`, launch `out/audioCompanion-win32-x64/audioCompanion.exe` directly. The package is a directory; keep the executable and its supporting files together.
+From a clean checkout on x64 Windows with Node.js 24 LTS (24.13 or later in the 24.x series), this PowerShell 7 command installs the build dependencies, creates the installer, and opens setup.
+
+```powershell
+npm.cmd ci && npm.cmd run package && & .\out\audioCompanion-Setup-x64.exe
+```
+
+Building downloads Electron and the checksum-pinned Inno Setup compiler. `out/audioCompanion-Setup-x64.exe` is the standalone installer. The unpacked directory build is also available in `out/audioCompanion-win32-x64`.
+
+Run `npm.cmd run verify` for the repository checks. Desktop tests exercise the player in development and after installation using local recordings and fresh listener profiles. Windows CI also downloads the installer onto a fresh runner and checks startup and uninstallation. See the [Windows listening check](docs/windows-listening-check.md) for the real-recording procedure and release results.
