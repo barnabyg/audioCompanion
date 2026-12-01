@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
+import { verifyAudioPayload } from "./audio-integrity";
 import { readAudioChapters } from "./audio-chapters";
 import { net } from "electron";
 
@@ -68,7 +69,14 @@ async function downloadTrack(
   if (!received || (length !== null && received !== Number(length))) {
     throw new Error("The audio file is incomplete.");
   }
-  const chapters = await readAudioChapters(file, track.title);
+  const mediaBytes = await verifyAudioPayload(
+    file,
+    extension,
+    received,
+    track.seconds,
+    signal,
+  );
+  const chapters = await readAudioChapters(file, track.title, mediaBytes);
   const last = chapters.at(-1);
   if (!last) throw new Error("The file has no playable audio.");
   return {

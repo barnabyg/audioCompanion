@@ -3,12 +3,25 @@ import { pathToFileURL } from "node:url";
 export async function readAudioChapters(
   path: string,
   title: string,
+  mediaBytes?: number,
 ): Promise<Chapter[]> {
   const { parseFile } = await import("music-metadata");
   const { format } = await parseFile(path, {
     includeChapters: true,
     duration: true,
   });
+  // In MP4 the parser derives each encoded track bitrate from indexed sample
+  // sizes. This also bounds an mdat with size zero, which extends to EOF.
+  if (
+    mediaBytes !== undefined &&
+    format.trackInfo?.some(
+      (track) =>
+        track.duration &&
+        track.bitrate &&
+        Math.round((track.duration * track.bitrate) / 8) > mediaBytes,
+    )
+  )
+    throw new Error("The audio file is incomplete.");
   const duration = format.containerDuration ?? format.duration;
   if (
     !format.hasAudio ||

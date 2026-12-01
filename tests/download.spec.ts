@@ -43,6 +43,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     ),
   );
   let failSecond = true;
+  let truncation: "half" | "complete frames" | undefined;
   let partialTransfers = 0;
   let serveEmbeddedChapters = false;
   const embeddedAudio = await Promise.all([
@@ -60,6 +61,22 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     const bytes = serveEmbeddedChapters ? embeddedAudio[index] : files[index];
     if (!bytes) {
       response.writeHead(404).end();
+      return;
+    }
+    if (index === (serveEmbeddedChapters ? 0 : 1) && truncation) {
+      partialTransfers++;
+      // ffprobe packet positions in crossing-2.mp3. Stripping its Info frame
+      // and ending exactly on packet 371 leaves 9.665 s of valid MPEG audio.
+      const prefix =
+        truncation === "complete frames"
+          ? bytes.subarray(252, 77574)
+          : bytes.subarray(0, Math.floor(bytes.length / 2));
+      response.writeHead(200, {
+        "Content-Type": serveEmbeddedChapters ? "audio/mp4" : "audio/mpeg",
+        ...(serveEmbeddedChapters ? { "Content-Length": prefix.length } : {}),
+      });
+      response.write(prefix);
+      response.end();
       return;
     }
     if (index === 1 && failSecond) {
@@ -153,6 +170,19 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
       page.getByRole("button", { name: "Retry download", exact: true }),
     ).toBeEnabled();
     failSecond = false;
+    for (const prefix of ["half", "complete frames"] as const) {
+      truncation = prefix;
+      const previousTransfers = partialTransfers;
+      await page.getByRole("button", { name: "Retry download" }).click();
+      await expect
+        .poll(() => partialTransfers)
+        .toBeGreaterThan(previousTransfers);
+      await expect(
+        page.getByText("Download failed. Try again.", { exact: true }),
+      ).toBeVisible();
+      await expect(page.locator('#shelf [data-id="fixture:1"]')).toHaveCount(0);
+    }
+    truncation = undefined;
     await page
       .getByRole("button", { name: "Retry download", exact: true })
       .dblclick();
@@ -163,7 +193,13 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     await expect(page.locator('#shelf [data-id="fixture:1"]')).toHaveCount(1);
     await openDetail(page, 2);
     serveEmbeddedChapters = true;
+    truncation = "half";
     await page.getByRole("button", { name: "Download", exact: true }).click();
+    await expect(
+      page.getByText("Download failed. Try again.", { exact: true }),
+    ).toBeVisible();
+    truncation = undefined;
+    await page.getByRole("button", { name: "Retry download" }).click();
     await expect(
       page.getByText("Available offline", { exact: true }),
     ).toBeVisible();
