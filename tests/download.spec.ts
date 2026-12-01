@@ -107,11 +107,12 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
       .locator("audio")
       .evaluate((media: HTMLAudioElement) => media.currentTime);
   try {
-    const { app, page } = await launch();
-    const navLibrary = page.getByRole("button", {
-      name: "Library",
-      exact: true,
-    });
+    let { app, page } = await launch();
+    const navLibrary = () =>
+      page.getByRole("button", {
+        name: "Library",
+        exact: true,
+      });
     await page.getByRole("button", { name: "The Winter Orchard" }).click();
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await expect.poll(() => readTime(page)).toBeGreaterThan(0.5);
@@ -122,10 +123,20 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     await expect(
       page.getByText("Downloading track 2 of 2", { exact: true }),
     ).toBeVisible();
-    await navLibrary.click();
+    await navLibrary().click();
     await expect(page.locator("#shelf [data-id='fixture:1']")).toHaveCount(0);
+    await app.close();
     releaseTrack?.();
+    ({ app, page } = await launch());
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "The Winter Orchard",
+    );
+    await expect(page.locator("#shelf [data-id='fixture:1']")).toHaveCount(0);
     await openDetail(page, 1);
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await expect(
+      page.getByText("Download failed. Try again.", { exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Download", exact: true }),
     ).toBeEnabled();
@@ -134,7 +145,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     await expect(
       page.getByText("Available offline", { exact: true }),
     ).toBeVisible();
-    await navLibrary.click();
+    await navLibrary().click();
     await openDetail(page, 2);
     await page.getByRole("button", { name: "Download", exact: true }).click();
     await expect(
