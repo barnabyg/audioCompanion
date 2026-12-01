@@ -191,6 +191,28 @@ test("a chaptered book crosses files, resumes the right chapter and stays finish
   ).toBeVisible();
 });
 
+test("seeking into another chapter keeps the book playing", async ({
+  launch,
+}) => {
+  const { page } = await launch();
+  await page.getByRole("button", { name: crossing }).click();
+  await startAndHear(page);
+  await seekThroughPlayer(page, 0.7);
+  await expect(
+    page.getByRole("button", { name: "2. The Parcel" }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("audio")).toHaveAttribute(
+    "src",
+    /crossing-2\.mp3$/,
+  );
+  const offset = await currentTime(page);
+  expect(offset).toBeGreaterThan(7);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(offset + 0.5);
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+});
+
 test("a chapter can be selected again after its file becomes available", async ({
   launch,
 }) => {
