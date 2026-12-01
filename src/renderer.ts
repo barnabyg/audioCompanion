@@ -152,18 +152,22 @@ function loadChapter(book: Recording, chapter: Chapter) {
   media.src = chapter.audioUrl;
 }
 
-function seek(book: Recording, seconds: number) {
+function cue(book: Recording, seconds: number) {
   const last = book.chapters.at(-1);
   if (!last) return;
   const chapter = book.chapters.find((track) => seconds < track.end) ?? last;
   book.position = Math.min(seconds, last.end);
-  setFinished(book, false);
   if (chapter !== activeChapter || !audio || audio.error) {
     loadChapter(book, chapter);
   } else if (ready) {
     audio.currentTime = Math.min(book.position - chapter.start, audio.duration);
   }
   showTime(book.position);
+}
+
+function seek(book: Recording, seconds: number) {
+  setFinished(book, false);
+  cue(book, seconds);
   checkpoint();
 }
 
@@ -194,11 +198,7 @@ function selectRecording(book: Recording) {
   chapterPanel.hidden = book.chapters.length < 2;
   position.max = String(last.end);
   duration.textContent = clockTime(last.end);
-  book.position = Math.min(book.position, last.end);
-  loadChapter(
-    book,
-    book.chapters.find((track) => book.position < track.end) ?? last,
-  );
+  cue(book, book.position);
 }
 
 for (const book of library.recordings) {
