@@ -63,7 +63,6 @@ async function downloadTrack(
 // catalogue IDs, titles and URLs. SQLite publishes the complete recording.
 export async function openDownloads(profile: string, database: DatabaseSync) {
   const root = join(profile, "downloads");
-  await mkdir(root, { recursive: true });
   database.exec(`
     CREATE TABLE IF NOT EXISTS downloads (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, reader TEXT NOT NULL,
@@ -112,13 +111,18 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
   }
   // A directory is staging until its SQLite row commits. On relaunch, only
   // interrupted downloads lack a row. A single instance owns the profile.
-  for (const entry of await readdir(root, { withFileTypes: true })) {
+  // A missing or temporarily inaccessible download folder must not block playback.
+  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
     if (
       entry.isDirectory() &&
       /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(entry.name) &&
       !directories.has(entry.name)
     ) {
-      await rm(join(root, entry.name), { recursive: true, force: true });
+      // Windows may still hold a file open. The next launch retries cleanup.
+      void rm(join(root, entry.name), { recursive: true, force: true }).catch(
+        () => {},
+      );
     }
   }
 
@@ -133,7 +137,7 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
     }
     const directory = randomUUID();
     const staging = join(root, directory);
-    await mkdir(staging);
+    await mkdir(staging, { recursive: true });
     const tracks: StoredTrack[] = [];
     try {
       for (const [index, track] of book.tracks.entries()) {

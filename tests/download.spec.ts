@@ -1,4 +1,4 @@
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
@@ -8,6 +8,33 @@ import {
   type ElectronApplication,
   type Page,
 } from "@playwright/test";
+
+test("the listener can play saved books when the downloads folder is inaccessible", async ({
+  playwright,
+}, info) => {
+  const profile = info.outputPath("unavailable-downloads");
+  await mkdir(profile, { recursive: true });
+  await writeFile(join(profile, "downloads"), "");
+  const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
+  const app = await playwright._electron.launch({
+    ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
+    env: { ...process.env, AUDIOCOMPANION_USER_DATA: profile },
+    timeout: 90_000,
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect
+      .poll(() =>
+        page
+          .locator("audio")
+          .evaluate((media: HTMLAudioElement) => media.currentTime),
+      )
+      .toBeGreaterThan(0.5);
+  } finally {
+    await app.close();
+  }
+});
 
 test("only complete readings join the shelf, keep their own bookmarks and play offline", async ({
   playwright,
