@@ -98,6 +98,11 @@ test("one press resumes the last-played recording and each book keeps its own pl
   launch,
 }) => {
   const first = await launch();
+  // Hold periodic JavaScript timers while the native audio clock runs. This
+  // isolates the clean-exit save from the crash recovery checkpoint.
+  await first.page.clock.install({ time: new Date("2025-01-01T00:00:00Z") });
+  await first.page.reload();
+  await first.page.clock.pauseAt(new Date("2025-01-01T00:01:00Z"));
   await first.page.getByRole("button", { name: new RegExp(lantern) }).click();
   await expectRecording(first.page, lantern, 52.01);
   await seekThroughPlayer(first.page, 0.24);
@@ -108,7 +113,11 @@ test("one press resumes the last-played recording and each book keeps its own pl
   await first.page.getByRole("button", { name: new RegExp(orchard) }).click();
   await expectRecording(first.page, orchard, 45.56);
   await seekThroughPlayer(first.page, 0.6);
+  const playStart = await currentTime(first.page);
   await startAndHear(first.page);
+  await expect
+    .poll(() => currentTime(first.page))
+    .toBeGreaterThan(playStart + 2);
   const savedB = await currentTime(first.page);
   expect(savedB - savedA).toBeGreaterThan(5);
   await first.app.close();
