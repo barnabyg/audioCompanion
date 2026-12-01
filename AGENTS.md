@@ -1,5 +1,9 @@
 # audioCompanion
 
+## Product decisions
+
+Read the [listener profile and problem statement](docs/listener-and-problem.md) before prioritising features, writing specifications, or designing, implementing, or reviewing user-facing behaviour. Use the listener's priorities to resolve trade-offs.
+
 ## Agent skills
 
 ### Issue tracker
