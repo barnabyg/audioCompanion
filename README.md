@@ -4,13 +4,13 @@ audioCompanion is a Windows desktop audiobook player. The first playable build i
 
 ## Run on Windows
 
-Install the 64-bit Node.js 24 LTS release (24.13 or newer within the 24.x series) and PowerShell 7. From the repository root, run this command to install the pinned dependencies, build the player and launch it:
+Install 64-bit Node.js 24 LTS (24.13 or newer within the 24.x series), then double-click **run.bat** in the repository folder. On first launch it installs the dependencies. On later launches it reuses them, builds the current source and opens the player. You can also launch it from PowerShell in the repository root:
 
 ```powershell
-npm.cmd ci && npm.cmd start
+.\run.bat
 ```
 
-On subsequent launches, use `npm.cmd start` in the same directory. The player stores progress in a local SQLite database under the current Windows user's application data.
+The player stores progress in a local SQLite database under the current Windows user's application data.
 
 ## Check resume by ear
 
