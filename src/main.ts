@@ -116,12 +116,38 @@ async function openLibrary() {
       "ALTER TABLE progress ADD COLUMN finished INTEGER NOT NULL DEFAULT 0",
     );
   }
+  database.exec(
+    "CREATE TABLE IF NOT EXISTS archive (recording TEXT PRIMARY KEY)",
+  );
+  const archived = database.prepare("SELECT recording FROM archive");
+  const archive = database.prepare("INSERT OR IGNORE INTO archive VALUES (?)");
+  const restore = database.prepare("DELETE FROM archive WHERE recording = ?");
   const read = database.prepare(
-    "SELECT seconds, finished FROM progress WHERE recording = ?",
+    "SELECT seconds, finished, play_order FROM progress WHERE recording = ?",
   );
-  const last = database.prepare(
-    "SELECT recording FROM progress WHERE play_order > 0 ORDER BY play_order DESC LIMIT 1",
-  );
+  function knownRecording(id: unknown): id is string {
+    return (
+      typeof id === "string" &&
+      (downloads.recordings.has(id) ||
+        recordings.some((book) => book.id === id))
+    );
+  }
+  ipcMain.on("library:archive", (event, id: unknown, value: unknown) => {
+    if (
+      event.senderFrame !== mainWindow?.webContents.mainFrame ||
+      !knownRecording(id) ||
+      typeof value !== "boolean"
+    ) {
+      event.returnValue = false;
+      return;
+    }
+    try {
+      (value ? archive : restore).run(id);
+      event.returnValue = true;
+    } catch {
+      event.returnValue = false;
+    }
+  });
   const save = database.prepare(`
     INSERT INTO progress(recording, seconds, finished, play_order)
     VALUES (?, ?, ?, CASE WHEN ? THEN (SELECT COALESCE(MAX(play_order), 0) + 1 FROM progress) ELSE 0 END)
@@ -135,18 +161,23 @@ async function openLibrary() {
       event.returnValue = null;
       return;
     }
+    const archivedIds = archived.all().map((row) => String(row.recording));
+    const books = [...recordings, ...downloads.recordings.values()]
+      .map((book) => {
+        const progress = read.get(book.id);
+        return {
+          ...book,
+          position: Number(progress?.seconds ?? 0),
+          finished: progress?.finished === 1,
+          playOrder: Number(progress?.play_order ?? 0),
+        };
+      })
+      .sort((a, b) => b.playOrder - a.playOrder);
     event.returnValue = {
-      recordings: [...recordings, ...downloads.recordings.values()].map(
-        (book) => {
-          const progress = read.get(book.id);
-          return {
-            ...book,
-            position: Number(progress?.seconds ?? 0),
-            finished: progress?.finished === 1,
-          };
-        },
-      ),
-      currentId: String(last.get()?.recording ?? "lantern"),
+      recordings: books,
+      archivedIds,
+      currentId:
+        books.find((book) => !archivedIds.includes(book.id))?.id ?? null,
     } satisfies Library;
   });
   ipcMain.on(
@@ -160,9 +191,7 @@ async function openLibrary() {
     ) => {
       if (
         event.senderFrame !== mainWindow?.webContents.mainFrame ||
-        typeof id !== "string" ||
-        (!downloads.recordings.has(id) &&
-          !recordings.some((book) => book.id === id)) ||
+        !knownRecording(id) ||
         typeof seconds !== "number" ||
         !Number.isFinite(seconds) ||
         seconds < 0 ||

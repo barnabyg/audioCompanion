@@ -20,6 +20,7 @@ const chapterList = element<HTMLOListElement>("#chapters");
 const saveFailure = "Your listening position could not be saved.";
 
 const library = window.player.library();
+const archivedIds = new Set(library.archivedIds);
 let audio: HTMLAudioElement | undefined;
 let selected: Recording | undefined;
 let ready = false;
@@ -134,6 +135,13 @@ function loadChapter(book: Recording, chapter: Chapter) {
   media.addEventListener("playing", () => {
     if (media !== audio || media.paused) return;
     checkpoint(true);
+    const index = library.recordings.indexOf(book);
+    if (index > 0) {
+      library.recordings.splice(index, 1);
+      library.recordings.unshift(book);
+      const row = shelf.querySelector(`[data-id="${book.id}"]`)?.parentElement;
+      if (row && shelf.firstElementChild !== row) shelf.prepend(row);
+    }
     showPlaying(true);
   });
   media.addEventListener("pause", () => {
@@ -212,6 +220,7 @@ function selectRecording(book: Recording) {
   if (!last) return;
   checkpoint();
   selected = book;
+  element(".player").hidden = false;
   activeChapter = undefined;
   wantsPlayback = false;
   title.textContent = book.title;
@@ -269,7 +278,69 @@ function addShelfEntry(book: Recording) {
   shelf.append(item);
 }
 
-for (const book of library.recordings) addShelfEntry(book);
+function clearSelection() {
+  selected = undefined;
+  activeChapter = undefined;
+  wantsPlayback = false;
+  ready = false;
+  const previous = audio;
+  audio = undefined;
+  if (previous) {
+    previous.pause();
+    previous.removeAttribute("src");
+    previous.load();
+    previous.remove();
+  }
+  element(".player").hidden = true;
+}
+
+function renderShelf() {
+  shelf.replaceChildren();
+  const archiveList = element("#archived-books");
+  archiveList.replaceChildren();
+  for (const book of library.recordings) {
+    if (archivedIds.has(book.id)) {
+      const row = document.createElement("li");
+      const restore = document.createElement("button");
+      restore.type = "button";
+      restore.textContent = `Restore ${book.title}${book.reader !== undefined ? ` · ${book.reader} · Recording ${book.id.split(":").at(-1)}` : ""}`;
+      restore.addEventListener("click", () => setArchived(book, false));
+      row.append(restore);
+      archiveList.append(row);
+    } else {
+      addShelfEntry(book);
+    }
+  }
+  element("#archive").hidden = archiveList.childElementCount === 0;
+  const current = shelf.querySelector(`[data-id="${selected?.id}"]`);
+  current?.setAttribute("aria-current", "true");
+}
+
+function setArchived(book: Recording, value: boolean) {
+  const status = element("#shelf-status");
+  if (selected === book) checkpoint();
+  try {
+    window.player.setArchived(book.id, value);
+    status.hidden = true;
+  } catch {
+    status.textContent = "The shelf could not be updated. Try again.";
+    status.hidden = false;
+    return;
+  }
+  if (value) archivedIds.add(book.id);
+  else archivedIds.delete(book.id);
+  if (value && selected === book) clearSelection();
+  renderShelf();
+  if (!selected) {
+    const next = library.recordings.find((entry) => !archivedIds.has(entry.id));
+    if (next) selectRecording(next);
+    else openView(true);
+  }
+}
+element("#archive-book").addEventListener("click", () => {
+  if (selected) setArchived(selected, true);
+});
+renderShelf();
 
 const downloadState = new Map<string, string>();
 let downloadControls:
@@ -316,6 +387,7 @@ document.addEventListener("catalogue-detail", (event) => {
         if (!library.recordings.some((existing) => existing.id === entry.id)) {
           library.recordings.push(entry);
           addShelfEntry(entry);
+          if (!selected) selectRecording(entry);
         }
       }
       downloadState.delete(id);
@@ -354,3 +426,4 @@ const initial = library.recordings.find(
   (book) => book.id === library.currentId,
 );
 if (initial) selectRecording(initial);
+else clearSelection();

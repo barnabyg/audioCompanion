@@ -11,6 +11,11 @@ const player: PlayerBridge = {
     );
   },
   library: () => ipcRenderer.sendSync("library:read") as Library,
+  setArchived(id, archived) {
+    if (!ipcRenderer.sendSync("library:archive", id, archived)) {
+      throw new Error("The shelf could not be updated.");
+    }
+  },
   save(id, position, finished, started) {
     if (
       !ipcRenderer.sendSync("library:save", id, position, finished, started)

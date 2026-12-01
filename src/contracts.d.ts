@@ -18,7 +18,8 @@ interface Recording {
 
 interface Library {
   recordings: Recording[];
-  currentId: string;
+  archivedIds: string[];
+  currentId: string | null;
 }
 
 interface CatalogueQuery {
@@ -48,6 +49,7 @@ interface PlayerBridge {
   download(id: string): Promise<void>;
   onDownloadProgress(listener: (id: string, status: string) => void): void;
   library(): Library;
+  setArchived(id: string, archived: boolean): void;
   save(id: string, position: number, finished: boolean, started: boolean): void;
 }
 

@@ -15,12 +15,18 @@
       <aside aria-labelledby="library-title">
         <h2 id="library-title">Library</h2>
         <ul id="shelf"></ul>
+        <details id="archive" hidden>
+          <summary>Archived books</summary>
+          <ul id="archived-books"></ul>
+        </details>
+        <p id="shelf-status" role="status" hidden></p>
       </aside>
       <section class="player" aria-labelledby="title">
         <div class="recording">
           <div id="jacket" class="jacket" aria-hidden="true"><span id="jacket-title"></span><div class="jacket-art"></div></div>
           <div class="details">
             <p class="eyebrow">Audio recording</p><h1 id="title">Loading recording…</h1>
+            <button id="archive-book" class="shelf-action" type="button">Archive book</button>
             <div id="chapter-panel" hidden>
               <h2 id="chapters-title">Chapters</h2>
               <ol id="chapters" aria-labelledby="chapters-title"></ol>

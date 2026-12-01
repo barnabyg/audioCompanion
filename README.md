@@ -41,6 +41,10 @@ Select *Harbour Signals*. The recording stores both chapter markers in one M4B f
 2. Drag the timeline back to **0:10**. **1. The Low Bell** should be highlighted. When the high note sounds at **0:12**, the highlight should advance without a break in playback.
 3. Close the player during the second chapter, reopen, and press **Play**. The second chapter should be highlighted and the same passage should continue. Select *The Lantern Keeper* to play a continuous recording without chapter controls.
 
+## Organise the shelf
+
+Run `.\run.bat` from the repository root. Play two books in turn. The one you played last should move to the top. Choose **Archive book** while partway through it. The previous book should be ready to play. Open **Archived books** and restore the first book, then select it and check its saved position. Archiving the last book opens Discover. Return to **Library** to restore a book, even when offline.
+
 ## Browse LibriVox
 
 From the repository root, launch the player with `.\run.bat` while connected to the internet. Play a book, pause, then open **Discover**. Browse the first page, choose **Next page**, or enter the start of a title or an author’s surname and select **Search**. Select a recording to see its reader and duration when available. Return to **Library** to continue from your saved position.
