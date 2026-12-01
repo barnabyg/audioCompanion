@@ -48,7 +48,10 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
   );
   let failSecond = true;
   let serveEmbeddedChapters = false;
-  const embeddedAudio = await readFile(join("fixtures", "harbour-signals.m4b"));
+  const embeddedAudio = await Promise.all([
+    readFile(join("tests", "fixtures", "labelled-section.m4b")),
+    readFile(join("fixtures", "harbour-signals.m4b")),
+  ]);
   let releaseTrack: (() => void) | undefined;
   const trackGate = new Promise<void>((resolve) => {
     releaseTrack = resolve;
@@ -57,8 +60,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     const index = ["/crossing-1.mp3", "/crossing-2.mp3"].indexOf(
       request.url ?? "",
     );
-    const embedded = serveEmbeddedChapters && index === 1;
-    const bytes = embedded ? embeddedAudio : files[index];
+    const bytes = serveEmbeddedChapters ? embeddedAudio[index] : files[index];
     if (!bytes) {
       response.writeHead(404).end();
       return;
@@ -70,7 +72,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     }
     response
       .writeHead(200, {
-        "Content-Type": embedded ? "audio/mp4" : "audio/mpeg",
+        "Content-Type": serveEmbeddedChapters ? "audio/mp4" : "audio/mpeg",
         "Content-Length": bytes.length,
       })
       .end(bytes);
@@ -199,7 +201,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     await reading(offline.page, 2).click();
     await expect(chapters.first()).toHaveAttribute("aria-current", "true");
     await expect(chapters).toHaveText([
-      "1. The Bell",
+      "1. The Pier",
       "2. The Low Bell",
       "3. The High Bell",
     ]);

@@ -70,10 +70,7 @@ async function downloadTrack(
     title: track.title,
     seconds: last.end,
     extension,
-    markers:
-      chapters.length > 1
-        ? chapters.map(({ title, start }) => ({ title, start }))
-        : undefined,
+    markers: chapters.map(({ title, start }) => ({ title, start })),
   };
 }
 
