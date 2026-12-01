@@ -1,6 +1,8 @@
 interface Chapter {
   title: string;
   audioUrl: string;
+  /** Time in the audio file at the beginning of this chapter, in seconds. */
+  fileStart?: number;
   start: number;
   end: number;
 }

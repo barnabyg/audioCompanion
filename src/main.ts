@@ -3,6 +3,8 @@ import { join, isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
+import { readAudioChapters } from "./audio-chapters";
+
 function chapters(
   tracks: [file: string, title: string, seconds: number][],
 ): Chapter[] {
@@ -162,7 +164,16 @@ if (app.requestSingleInstanceLock()) {
     if (mainWindow?.isMinimized()) mainWindow.restore();
     mainWindow?.focus();
   });
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
+    const title = "Harbour Signals";
+    recordings.push({
+      id: "harbour",
+      title,
+      chapters: await readAudioChapters(
+        join(__dirname, "../fixtures/harbour-signals.m4b"),
+        title,
+      ),
+    });
     openLibrary();
     createWindow();
   });

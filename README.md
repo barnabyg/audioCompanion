@@ -1,6 +1,6 @@
 # audioCompanion
 
-audioCompanion is a Windows desktop audiobook player. It includes three short spoken recordings, *The Lantern Keeper*, *The Winter Orchard* and *The Ferry Crossing*. Open the app and press **Play** to continue the recording you last played. Choosing another title on the shelf lets you look at its saved position before playing it.
+audioCompanion is a Windows desktop audiobook player. It includes four short spoken recordings, *The Lantern Keeper*, *The Winter Orchard*, *The Ferry Crossing* and *Harbour Signals*. Open the app and press **Play** to continue the recording you last played. Choosing another title on the shelf lets you look at its saved position before playing it.
 
 ## Run on Windows
 
@@ -26,6 +26,20 @@ To check chapter playback on Windows, run `.\run.bat` from the repository root a
 1. Select **2. The Parcel** and press **Play**. You should hear its title spoken. With playback running, drag the timeline back to **0:16**. **1. The Bell** should be highlighted, then **2. The Parcel** should take over at **0:19** and play automatically.
 2. Close the window during the second chapter and launch again. **2. The Parcel** should be highlighted. Press **Play** to continue from the sentence where you left off.
 3. Let the recording end. Its shelf entry should show **Finished**, including after reopening. Press **Play** to hear chapter one again.
+
+## Check embedded chapters by ear
+
+From PowerShell 7 in the repository root, build and launch the Windows package with this command.
+
+```powershell
+npm.cmd ci && npm.cmd run package && & .\out\audioCompanion-win32-x64\audioCompanion.exe
+```
+
+Select *Harbour Signals*. The recording stores both chapter markers in one M4B file.
+
+1. Choose **2. The High Bell** and press **Play**. A high note opens the chapter at **0:12**, followed by a voice describing the headland.
+2. Drag the timeline back to **0:10**. **1. The Low Bell** should be highlighted. When the high note sounds at **0:12**, the highlight should advance without a break in playback.
+3. Close the player during the second chapter, reopen, and press **Play**. The second chapter should be highlighted and the same passage should continue. Select *The Lantern Keeper* to play a continuous recording without chapter controls.
 
 ## Verify and package
 

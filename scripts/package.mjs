@@ -8,11 +8,11 @@ await packager({
   out: "out",
   overwrite: true,
   asar: false,
-  prune: false,
-  // This local player has no external runtime modules. Only its executable
-  // scripts, desktop UI and listening fixtures belong in the distribution.
+  prune: true,
   ignore: (path) =>
     path !== "" &&
     path !== "/package.json" &&
-    !/^\/(?:dist|ui|fixtures)(?:\/|$)/.test(path),
+    (path === "/node_modules/.bin" ||
+      path === "/node_modules/.package-lock.json" ||
+      !/^\/(?:dist|ui|fixtures|node_modules)(?:\/|$)/.test(path)),
 });

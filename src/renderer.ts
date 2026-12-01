@@ -24,6 +24,7 @@ let audio: HTMLAudioElement | undefined;
 let selected: Recording | undefined;
 let ready = false;
 let activeChapter: Chapter | undefined;
+let fileEnd = 0;
 let wantsPlayback = false;
 
 function clockTime(seconds: number) {
@@ -36,10 +37,14 @@ function showTime(seconds: number) {
   elapsed.textContent = clockTime(seconds);
 }
 
+function fileOrigin(chapter: Chapter) {
+  return chapter.start - (chapter.fileStart ?? 0);
+}
+
 function bookTime() {
   if (!audio || !activeChapter || !ready || selected?.finished)
     return selected?.position ?? 0;
-  return Math.min(activeChapter.end, activeChapter.start + audio.currentTime);
+  return Math.min(fileEnd, fileOrigin(activeChapter) + audio.currentTime);
 }
 
 function checkpoint(started = false) {
@@ -78,11 +83,28 @@ function startPlayback(media: HTMLAudioElement) {
   });
 }
 
+function highlightChapter(book: Recording, chapter: Chapter) {
+  if (activeChapter === chapter) return;
+  activeChapter = chapter;
+  for (const [index, button] of chapterList
+    .querySelectorAll("button")
+    .entries()) {
+    button.setAttribute(
+      "aria-current",
+      String(book.chapters[index] === chapter),
+    );
+  }
+}
+
 function loadChapter(book: Recording, chapter: Chapter) {
+  const fileChapters = book.chapters.filter(
+    (item) => item.audioUrl === chapter.audioUrl,
+  );
+  const last = fileChapters.at(-1) ?? chapter;
+  fileEnd = last.end;
   const previous = audio;
   const media = document.createElement("audio");
   audio = media;
-  activeChapter = chapter;
   ready = false;
   if (previous) {
     previous.pause();
@@ -92,14 +114,6 @@ function loadChapter(book: Recording, chapter: Chapter) {
   }
   document.body.append(media);
   media.preload = "auto";
-  for (const [index, button] of chapterList
-    .querySelectorAll("button")
-    .entries()) {
-    button.setAttribute(
-      "aria-current",
-      String(book.chapters[index] === chapter),
-    );
-  }
   showPlaying(wantsPlayback);
   play.disabled = true;
   position.disabled = false;
@@ -108,7 +122,10 @@ function loadChapter(book: Recording, chapter: Chapter) {
   media.addEventListener("loadedmetadata", () => {
     if (media !== audio || !Number.isFinite(media.duration)) return;
     if (message.textContent !== saveFailure) message.textContent = "";
-    media.currentTime = Math.min(book.position - chapter.start, media.duration);
+    media.currentTime = Math.min(
+      book.position - fileOrigin(chapter),
+      media.duration,
+    );
     ready = true;
     play.disabled = false;
     if (wantsPlayback) startPlayback(media);
@@ -124,17 +141,29 @@ function loadChapter(book: Recording, chapter: Chapter) {
     showPlaying(false);
   });
   media.addEventListener("timeupdate", () => {
-    if (media === audio && ready) showTime(bookTime());
+    if (media !== audio || !ready) return;
+    const seconds = bookTime();
+    if (
+      !activeChapter ||
+      seconds >= activeChapter.end ||
+      seconds < activeChapter.start
+    ) {
+      highlightChapter(
+        book,
+        fileChapters.find((item) => seconds < item.end) ?? last,
+      );
+    }
+    showTime(seconds);
   });
   media.addEventListener("ended", () => {
     if (media !== audio || !media.ended) return;
-    const next = book.chapters[book.chapters.indexOf(chapter) + 1];
+    const next = book.chapters[book.chapters.indexOf(last) + 1];
     if (next) {
       seek(book, next.start);
       return;
     }
     wantsPlayback = false;
-    book.position = chapter.end;
+    book.position = last.end;
     setFinished(book, true);
     showPlaying(false);
     showTime(book.position);
@@ -157,10 +186,15 @@ function cue(book: Recording, seconds: number) {
   if (!last) return;
   const chapter = book.chapters.find((track) => seconds < track.end) ?? last;
   book.position = Math.min(seconds, last.end);
-  if (chapter !== activeChapter || !audio || audio.error) {
+  const changeFile = chapter.audioUrl !== activeChapter?.audioUrl;
+  highlightChapter(book, chapter);
+  if (changeFile || !audio || audio.error) {
     loadChapter(book, chapter);
   } else if (ready) {
-    audio.currentTime = Math.min(book.position - chapter.start, audio.duration);
+    audio.currentTime = Math.min(
+      book.position - fileOrigin(chapter),
+      audio.duration,
+    );
   }
   showTime(book.position);
 }
@@ -177,6 +211,7 @@ function selectRecording(book: Recording) {
   if (!last) return;
   checkpoint();
   selected = book;
+  activeChapter = undefined;
   wantsPlayback = false;
   title.textContent = book.title;
   jacket.className = `jacket ${book.id}`;
