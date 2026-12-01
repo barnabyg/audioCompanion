@@ -1,0 +1,658 @@
+[
+  {
+    "id": "55",
+    "title": "This Side of Paradise",
+    "authors": [
+      {
+        "first_name": "F. Scott",
+        "last_name": "Fitzgerald"
+      }
+    ],
+    "num_sections": "22",
+    "totaltimesecs": 32184,
+    "sections": [
+      {
+        "section_number": "1",
+        "title": "Bk1 Ch1 Pt 1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_01_fitzgerald_64kb.mp3",
+        "playtime": "1740",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "2",
+        "title": "Bk1 Ch1 Pt 2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_02_fitzgerald_64kb.mp3",
+        "playtime": "1478",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "3",
+        "title": "Bk1 Ch1 Pt 3",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_03_fitzgerald_64kb.mp3",
+        "playtime": "1145",
+        "readers": [
+          {
+            "reader_id": "64",
+            "display_name": "Robin Cotter"
+          }
+        ]
+      },
+      {
+        "section_number": "4",
+        "title": "Bk1 Ch2 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_04_fitzgerald_64kb.mp3",
+        "playtime": "1789",
+        "readers": [
+          {
+            "reader_id": "56",
+            "display_name": "Kirsten Ferreri"
+          }
+        ]
+      },
+      {
+        "section_number": "5",
+        "title": "Bk1 Ch2 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_05_fitzgerald_64kb.mp3",
+        "playtime": "2078",
+        "readers": [
+          {
+            "reader_id": "688",
+            "display_name": "J. M. Smallheer"
+          }
+        ]
+      },
+      {
+        "section_number": "6",
+        "title": "Bk1 Ch2 Pt3",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_06_fitzgerald_64kb.mp3",
+        "playtime": "2319",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "7",
+        "title": "Bk1 Ch3 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_07_fitzgerald_64kb.mp3",
+        "playtime": "953",
+        "readers": [
+          {
+            "reader_id": "56",
+            "display_name": "Kirsten Ferreri"
+          }
+        ]
+      },
+      {
+        "section_number": "8",
+        "title": "Bk1 Ch3 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_08_fitzgerald_64kb.mp3",
+        "playtime": "1286",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "9",
+        "title": "Bk1 Ch3 Pt3",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_09_fitzgerald_64kb.mp3",
+        "playtime": "1287",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "10",
+        "title": "Bk1 Ch4 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_10_fitzgerald_64kb.mp3",
+        "playtime": "1547",
+        "readers": [
+          {
+            "reader_id": "249",
+            "display_name": "pww214"
+          }
+        ]
+      },
+      {
+        "section_number": "11",
+        "title": "Bk1 Ch4 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_11_fitzgerald_64kb.mp3",
+        "playtime": "1650",
+        "readers": [
+          {
+            "reader_id": "264",
+            "display_name": "Chris Hughes"
+          }
+        ]
+      },
+      {
+        "section_number": "12",
+        "title": "Bk1 Ch4 Pt3",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_12_fitzgerald_64kb.mp3",
+        "playtime": "1644",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "13",
+        "title": "Bk2 Ch1 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_13_fitzgerald_64kb.mp3",
+        "playtime": "1886",
+        "readers": [
+          {
+            "reader_id": "56",
+            "display_name": "Kirsten Ferreri"
+          },
+          {
+            "reader_id": "87",
+            "display_name": "Rosalind Wills"
+          },
+          {
+            "reader_id": "125",
+            "display_name": "Claire Goget"
+          },
+          {
+            "reader_id": "533",
+            "display_name": "Ana Simão"
+          },
+          {
+            "reader_id": "622",
+            "display_name": "Andrew Lebrun"
+          },
+          {
+            "reader_id": "1087",
+            "display_name": "James Rye"
+          },
+          {
+            "reader_id": "1107",
+            "display_name": "Jason Oakley"
+          }
+        ]
+      },
+      {
+        "section_number": "14",
+        "title": "Bk2 Ch1 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_14_fitzgerald_64kb.mp3",
+        "playtime": "531",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "15",
+        "title": "Bk2 Ch1 Pt3",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_15_fitzgerald_64kb.mp3",
+        "playtime": "751",
+        "readers": [
+          {
+            "reader_id": "56",
+            "display_name": "Kirsten Ferreri"
+          },
+          {
+            "reader_id": "125",
+            "display_name": "Claire Goget"
+          },
+          {
+            "reader_id": "533",
+            "display_name": "Ana Simão"
+          },
+          {
+            "reader_id": "1087",
+            "display_name": "James Rye"
+          },
+          {
+            "reader_id": "1107",
+            "display_name": "Jason Oakley"
+          }
+        ]
+      },
+      {
+        "section_number": "16",
+        "title": "Bk2 Ch2 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_16_fitzgerald_64kb.mp3",
+        "playtime": "1250",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "17",
+        "title": "Bk2 Ch2 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_17_fitzgerald_64kb.mp3",
+        "playtime": "1525",
+        "readers": [
+          {
+            "reader_id": "688",
+            "display_name": "J. M. Smallheer"
+          }
+        ]
+      },
+      {
+        "section_number": "18",
+        "title": "Bk2 Ch3 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_18_fitzgerald_64kb.mp3",
+        "playtime": "1633",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "19",
+        "title": "Bk2 Ch3 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_19_fitzgerald_64kb.mp3",
+        "playtime": "1155",
+        "readers": [
+          {
+            "reader_id": "28",
+            "display_name": "Kristin Hughes (1974-2021)"
+          }
+        ]
+      },
+      {
+        "section_number": "20",
+        "title": "Bk2 Ch4",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_20_fitzgerald_64kb.mp3",
+        "playtime": "1151",
+        "readers": [
+          {
+            "reader_id": "688",
+            "display_name": "J. M. Smallheer"
+          }
+        ]
+      },
+      {
+        "section_number": "21",
+        "title": "Bk2 Ch5 Pt1",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_21_fitzgerald_64kb.mp3",
+        "playtime": "1556",
+        "readers": [
+          {
+            "reader_id": "125",
+            "display_name": "Claire Goget"
+          }
+        ]
+      },
+      {
+        "section_number": "22",
+        "title": "Bk2 Ch5 Pt2",
+        "listen_url": "https://www.archive.org/download/this_side_paradise_librivox/thissideofparadise_22_fitzgerald_64kb.mp3",
+        "playtime": "1830",
+        "readers": [
+          {
+            "reader_id": "1124",
+            "display_name": "Ancilla"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "56",
+    "title": "Secret Garden",
+    "authors": [
+      {
+        "first_name": "Frances Hodgson",
+        "last_name": "Burnett"
+      }
+    ],
+    "num_sections": "27",
+    "totaltimesecs": 32905,
+    "sections": [
+      {
+        "section_number": "1",
+        "title": "There is No One Left",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_01_burnett_64kb.mp3",
+        "playtime": "808",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "2",
+        "title": "Mistress Mary Quite Contrary ",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_02_burnett_64kb.mp3",
+        "playtime": "1056",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "3",
+        "title": "Across the Moor",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_03_burnett_64kb.mp3",
+        "playtime": "623",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "4",
+        "title": "Martha",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_04_burnett_64kb.mp3",
+        "playtime": "2037",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "5",
+        "title": "The Cry in the Corridor",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_05_burnett_64kb.mp3",
+        "playtime": "859",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "6",
+        "title": "There was Someone Crying, There Was!",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_06_burnett_64kb.mp3",
+        "playtime": "913",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "7",
+        "title": "The Key to the Garden",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_07_burnett_64kb.mp3",
+        "playtime": "822",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "8",
+        "title": "The Robin Who Showed the Way",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_08_burnett_64kb.mp3",
+        "playtime": "1067",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "9",
+        "title": "The Strangest House Anyone Ever Lived In",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_09_burnett_64kb.mp3",
+        "playtime": "1264",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "10",
+        "title": "Dickon",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_10_burnett_64kb.mp3",
+        "playtime": "1556",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "11",
+        "title": "The Nest of the Missel Thrush",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_11_burnett_64kb.mp3",
+        "playtime": "1059",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "12",
+        "title": "“Might I have a Bit of Earth?” ",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_12_burnett_64kb.mp3",
+        "playtime": "1125",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "13",
+        "title": "“I Am Colin”",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_13_burnett_64kb.mp3",
+        "playtime": "1728",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "14",
+        "title": "A Young Rajah",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_14_burnett_64kb.mp3",
+        "playtime": "1443",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "15",
+        "title": "Nest Building",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_15_burnett_64kb.mp3",
+        "playtime": "1491",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "16",
+        "title": "“I Won’t” Said Mary",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_16_burnett_64kb.mp3",
+        "playtime": "947",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "17",
+        "title": "A Tantrum",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_17_burnett_64kb.mp3",
+        "playtime": "984",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "18",
+        "title": "“Tha’ Munnot Waste no Time”",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_18_burnett_64kb.mp3",
+        "playtime": "907",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "19",
+        "title": "“It Has Come!”",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_19_burnett_64kb.mp3",
+        "playtime": "1441",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "20",
+        "title": "“I Shall Live Forever – and Ever – and Ever!”",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_20_burnett_64kb.mp3",
+        "playtime": "1132",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "21",
+        "title": "Ben Weatherstaff",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_21_burnett_64kb.mp3",
+        "playtime": "1358",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "22",
+        "title": "When the Sun Went Down",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_22_burnett_64kb.mp3",
+        "playtime": "731",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "23",
+        "title": "Magic",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_23_burnett_64kb.mp3",
+        "playtime": "1700",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "24",
+        "title": "“Let Them Laugh”",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_24_burnett_64kb.mp3",
+        "playtime": "1559",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "25",
+        "title": "The Curtain",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_25_burnett_64kb.mp3",
+        "playtime": "935",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "26",
+        "title": "“It’s Mother!” ",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_26_burnett_64kb.mp3",
+        "playtime": "1246",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      },
+      {
+        "section_number": "27",
+        "title": "In The Garden",
+        "listen_url": "https://www.archive.org/download/secret_garden_librivox/secretgarden_27_burnett_64kb.mp3",
+        "playtime": "2114",
+        "readers": [
+          {
+            "reader_id": "19",
+            "display_name": "Kara Shallenberg (1969-2023)"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer } from "electron";
 
 const player: PlayerBridge = {
+  catalogue: (query) => ipcRenderer.invoke("catalogue:list", query),
+  detail: (id) => ipcRenderer.invoke("catalogue:detail", id),
+  download: (id) => ipcRenderer.invoke("library:download", id),
+  onDownloadProgress(listener) {
+    ipcRenderer.on(
+      "library:download-progress",
+      (_event, id: string, status: string) => listener(id, status),
+    );
+  },
   library: () => ipcRenderer.sendSync("library:read") as Library,
   save(id, position, finished, started) {
     if (

@@ -355,3 +355,68 @@ test("a failed bookmark write leaves playback usable and a later save recovers",
   await expectRecording(reopened.page, lantern, 52.01);
   await expectBookmark(reopened.page, saved);
 });
+
+// Measure the signal sent by the actual media element. The second chapter
+// opens with a 660 Hz note; the first opens an octave lower.
+async function listenForHighBell(page: Page) {
+  return page.locator("audio").evaluateHandle((media: HTMLAudioElement) => {
+    const context = new AudioContext();
+    const source = context.createMediaElementSource(media);
+    const spectrum = context.createAnalyser();
+    source.connect(spectrum).connect(context.destination);
+    const bins = new Float32Array(spectrum.frequencyBinCount);
+    return () => {
+      spectrum.getFloatFrequencyData(bins);
+      const loudest = Math.max(...bins);
+      if (loudest < -65) return false;
+      const frequency =
+        (bins.indexOf(loudest) * context.sampleRate) / spectrum.fftSize;
+      return Math.abs(frequency - 660) < 25;
+    };
+  });
+}
+
+test("embedded chapter labels, audible signals and resume follow the same M4B clock", async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  const book = "Harbour Signals";
+  await page.getByRole("button", { name: book, exact: true }).click();
+  const chapters = page
+    .getByRole("list", { name: "Chapters" })
+    .getByRole("button");
+  await expect(chapters).toHaveText(["1. The Low Bell", "2. The High Bell"]);
+  await chapters.nth(1).click();
+  await expectBookmark(page, 12);
+  await expect(chapters.nth(1)).toHaveAttribute("aria-current", "true");
+  await seekThroughPlayer(page, 0.45);
+  await expect(chapters.first()).toHaveAttribute("aria-current", "true");
+  const highBell = await listenForHighBell(page);
+  await startAndHear(page);
+  await expect(chapters.nth(1)).toHaveAttribute("aria-current", "true");
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(12.2);
+  await expect.poll(() => highBell.evaluate((heard) => heard())).toBe(true);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await seekThroughPlayer(page, 0.55);
+  const saved = await currentTime(page);
+  await app.close();
+
+  const reopened = await launch();
+  await expectRecording(reopened.page, book, 24);
+  await expect(
+    reopened.page.getByRole("button", { name: "2. The High Bell" }),
+  ).toHaveAttribute("aria-current", "true");
+  await expectBookmark(reopened.page, saved);
+  const resumedBell = await listenForHighBell(reopened.page);
+  await reopened.page
+    .getByRole("button", { name: "Play", exact: true })
+    .click();
+  await expect.poll(() => resumedBell.evaluate((heard) => heard())).toBe(true);
+  await reopened.page
+    .getByRole("button", { name: lantern, exact: true })
+    .click();
+  await expectRecording(reopened.page, lantern, 52.01);
+  await expect(
+    reopened.page.getByRole("list", { name: "Chapters" }),
+  ).toBeHidden();
+});

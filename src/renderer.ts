@@ -24,6 +24,7 @@ let audio: HTMLAudioElement | undefined;
 let selected: Recording | undefined;
 let ready = false;
 let activeChapter: Chapter | undefined;
+let fileEnd = 0;
 let wantsPlayback = false;
 
 function clockTime(seconds: number) {
@@ -36,10 +37,14 @@ function showTime(seconds: number) {
   elapsed.textContent = clockTime(seconds);
 }
 
+function fileOrigin(chapter: Chapter) {
+  return chapter.start - (chapter.fileStart ?? 0);
+}
+
 function bookTime() {
   if (!audio || !activeChapter || !ready || selected?.finished)
     return selected?.position ?? 0;
-  return Math.min(activeChapter.end, activeChapter.start + audio.currentTime);
+  return Math.min(fileEnd, fileOrigin(activeChapter) + audio.currentTime);
 }
 
 function checkpoint(started = false) {
@@ -78,11 +83,29 @@ function startPlayback(media: HTMLAudioElement) {
   });
 }
 
+function highlightChapter(book: Recording, chapter: Chapter) {
+  if (activeChapter === chapter) return;
+  activeChapter = chapter;
+  for (const [index, button] of chapterList
+    .querySelectorAll("button")
+    .entries()) {
+    const current = book.chapters[index] === chapter;
+    button.setAttribute("aria-current", String(current));
+    if (current && chapterList.scrollHeight > chapterList.clientHeight) {
+      button.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
 function loadChapter(book: Recording, chapter: Chapter) {
+  const fileChapters = book.chapters.filter(
+    (item) => item.audioUrl === chapter.audioUrl,
+  );
+  const last = fileChapters.at(-1) ?? chapter;
+  fileEnd = last.end;
   const previous = audio;
   const media = document.createElement("audio");
   audio = media;
-  activeChapter = chapter;
   ready = false;
   if (previous) {
     previous.pause();
@@ -92,14 +115,6 @@ function loadChapter(book: Recording, chapter: Chapter) {
   }
   document.body.append(media);
   media.preload = "auto";
-  for (const [index, button] of chapterList
-    .querySelectorAll("button")
-    .entries()) {
-    button.setAttribute(
-      "aria-current",
-      String(book.chapters[index] === chapter),
-    );
-  }
   showPlaying(wantsPlayback);
   play.disabled = true;
   position.disabled = false;
@@ -108,7 +123,10 @@ function loadChapter(book: Recording, chapter: Chapter) {
   media.addEventListener("loadedmetadata", () => {
     if (media !== audio || !Number.isFinite(media.duration)) return;
     if (message.textContent !== saveFailure) message.textContent = "";
-    media.currentTime = Math.min(book.position - chapter.start, media.duration);
+    media.currentTime = Math.min(
+      book.position - fileOrigin(chapter),
+      media.duration,
+    );
     ready = true;
     play.disabled = false;
     if (wantsPlayback) startPlayback(media);
@@ -124,17 +142,29 @@ function loadChapter(book: Recording, chapter: Chapter) {
     showPlaying(false);
   });
   media.addEventListener("timeupdate", () => {
-    if (media === audio && ready) showTime(bookTime());
+    if (media !== audio || !ready) return;
+    const seconds = bookTime();
+    if (
+      !activeChapter ||
+      seconds >= activeChapter.end ||
+      seconds < activeChapter.start
+    ) {
+      highlightChapter(
+        book,
+        fileChapters.find((item) => seconds < item.end) ?? last,
+      );
+    }
+    showTime(seconds);
   });
   media.addEventListener("ended", () => {
     if (media !== audio || !media.ended) return;
-    const next = book.chapters[book.chapters.indexOf(chapter) + 1];
+    const next = book.chapters[book.chapters.indexOf(last) + 1];
     if (next) {
       seek(book, next.start);
       return;
     }
     wantsPlayback = false;
-    book.position = chapter.end;
+    book.position = last.end;
     setFinished(book, true);
     showPlaying(false);
     showTime(book.position);
@@ -157,10 +187,15 @@ function cue(book: Recording, seconds: number) {
   if (!last) return;
   const chapter = book.chapters.find((track) => seconds < track.end) ?? last;
   book.position = Math.min(seconds, last.end);
-  if (chapter !== activeChapter || !audio || audio.error) {
+  const changeFile = chapter.audioUrl !== activeChapter?.audioUrl;
+  highlightChapter(book, chapter);
+  if (changeFile || !audio || audio.error) {
     loadChapter(book, chapter);
   } else if (ready) {
-    audio.currentTime = Math.min(book.position - chapter.start, audio.duration);
+    audio.currentTime = Math.min(
+      book.position - fileOrigin(chapter),
+      audio.duration,
+    );
   }
   showTime(book.position);
 }
@@ -177,6 +212,7 @@ function selectRecording(book: Recording) {
   if (!last) return;
   checkpoint();
   selected = book;
+  activeChapter = undefined;
   wantsPlayback = false;
   title.textContent = book.title;
   jacket.className = `jacket ${book.id}`;
@@ -201,7 +237,7 @@ function selectRecording(book: Recording) {
   cue(book, book.position);
 }
 
-for (const book of library.recordings) {
+function addShelfEntry(book: Recording) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
@@ -214,11 +250,81 @@ for (const book of library.recordings) {
   finished.className = "finished";
   finished.hidden = !book.finished;
   finished.textContent = "Finished";
-  button.append(spine, book.title, finished);
+  const label = document.createElement("span");
+  label.textContent = book.title;
+  if (book.reader !== undefined) {
+    const edition = document.createElement("small");
+    edition.className = "edition";
+    edition.textContent = [
+      book.reader,
+      `Recording ${book.id.split(":").at(-1)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    label.append(edition);
+  }
+  button.append(spine, label, finished);
   button.addEventListener("click", () => selectRecording(book));
   item.append(button);
   shelf.append(item);
 }
+
+for (const book of library.recordings) addShelfEntry(book);
+
+const downloadState = new Map<string, string>();
+let downloadControls:
+  | { id: string; button: HTMLButtonElement; status: HTMLElement }
+  | undefined;
+const downloadFailed = "Download failed. Try again.";
+
+function updateDownloadStatus(id: string) {
+  if (downloadControls?.id !== id) return;
+  const { button, status } = downloadControls;
+  const present = library.recordings.some((recording) => recording.id === id);
+  const state = downloadState.get(id);
+  button.hidden = present;
+  button.disabled = Boolean(state && state !== downloadFailed);
+  status.textContent = present ? "Available offline" : (state ?? "");
+}
+window.player.onDownloadProgress((id, status) => {
+  downloadState.set(id, status);
+  updateDownloadStatus(id);
+});
+document.addEventListener("catalogue-detail", (event) => {
+  const book = (event as CustomEvent<CatalogueDetail>).detail;
+  const id = `${book.source}:${book.id}`;
+  const actions = element("#detail-actions");
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Download";
+  actions.replaceChildren(button, status);
+  downloadControls = { id, status, button };
+  updateDownloadStatus(id);
+  if (!book.tracks.length) {
+    button.hidden = true;
+    if (!status.textContent) status.textContent = "Audio unavailable";
+    return;
+  }
+  button.addEventListener("click", async () => {
+    downloadState.set(id, "Preparing download…");
+    updateDownloadStatus(id);
+    try {
+      await window.player.download(book.id);
+      for (const entry of window.player.library().recordings) {
+        if (!library.recordings.some((existing) => existing.id === entry.id)) {
+          library.recordings.push(entry);
+          addShelfEntry(entry);
+        }
+      }
+      downloadState.delete(id);
+    } catch {
+      downloadState.set(id, downloadFailed);
+    }
+    updateDownloadStatus(id);
+  });
+});
 
 play.addEventListener("click", () => {
   const media = audio;

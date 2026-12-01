@@ -8,10 +8,12 @@ if errorlevel 1 (
     goto :failed
 )
 
-if not exist "node_modules\.bin\electron.cmd" (
-    call npm.cmd ci
-    if errorlevel 1 goto :failed
-)
+if not exist "node_modules\.bin\electron.cmd" goto install
+if exist "node_modules\music-metadata\package.json" goto launch
+:install
+call npm.cmd ci
+if errorlevel 1 goto :failed
+:launch
 call npm.cmd start
 if errorlevel 1 goto :failed
 popd
