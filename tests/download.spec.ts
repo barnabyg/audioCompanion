@@ -47,6 +47,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     ),
   );
   let failSecond = true;
+  let partialTransfers = 0;
   let serveEmbeddedChapters = false;
   const embeddedAudio = await Promise.all([
     readFile(join("tests", "fixtures", "labelled-section.m4b")),
@@ -66,8 +67,14 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
       return;
     }
     if (index === 1 && failSecond) {
+      response.writeHead(200, {
+        "Content-Type": "audio/mpeg",
+        "Content-Length": bytes.length,
+      });
+      response.write(bytes.subarray(0, 4096));
+      partialTransfers++;
       await trackGate;
-      response.writeHead(503).end();
+      response.destroy();
       return;
     }
     response
@@ -128,8 +135,21 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     await expect(
       page.getByText("Downloading track 2 of 2", { exact: true }),
     ).toBeVisible();
+    await expect.poll(() => partialTransfers).toBe(1);
+    await page.getByRole("button", { name: "Cancel download" }).click();
+    await expect(
+      page.getByText("Download cancelled.", { exact: true }),
+    ).toBeVisible();
     await navLibrary().click();
     await expect(page.locator("#shelf [data-id='fixture:1']")).toHaveCount(0);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect.poll(() => readTime(page)).toBeGreaterThan(1.5);
+    await openDetail(page, 1);
+    await page.getByRole("button", { name: "Retry download" }).click();
+    await expect(
+      page.getByText("Downloading track 2 of 2", { exact: true }),
+    ).toBeVisible();
+    await expect.poll(() => partialTransfers).toBe(2);
     await app.close();
     releaseTrack?.();
     ({ app, page } = await launch());
@@ -138,19 +158,22 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     );
     await expect(page.locator("#shelf [data-id='fixture:1']")).toHaveCount(0);
     await openDetail(page, 1);
-    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await page.getByRole("button", { name: "Retry download" }).click();
     await expect(
       page.getByText("Download failed. Try again.", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Download", exact: true }),
+      page.getByRole("button", { name: "Retry download", exact: true }),
     ).toBeEnabled();
     failSecond = false;
-    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Retry download", exact: true })
+      .dblclick();
     await expect(
       page.getByText("Available offline", { exact: true }),
     ).toBeVisible();
     await navLibrary().click();
+    await expect(page.locator('#shelf [data-id="fixture:1"]')).toHaveCount(1);
     await openDetail(page, 2);
     serveEmbeddedChapters = true;
     await page.getByRole("button", { name: "Download", exact: true }).click();

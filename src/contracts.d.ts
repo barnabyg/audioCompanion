@@ -20,6 +20,7 @@ interface Library {
   recordings: Recording[];
   archivedIds: string[];
   currentId: string | null;
+  interruptedDownloads: string[];
 }
 
 interface CatalogueQuery {
@@ -46,7 +47,8 @@ interface CataloguePage {
 interface PlayerBridge {
   catalogue(query: CatalogueQuery): Promise<CataloguePage>;
   detail(id: string): Promise<CatalogueDetail>;
-  download(id: string): Promise<void>;
+  download(id: string): Promise<"complete" | "cancelled">;
+  cancelDownload(id: string): Promise<void>;
   onDownloadProgress(listener: (id: string, status: string) => void): void;
   library(): Library;
   setArchived(id: string, archived: boolean): void;

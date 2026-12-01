@@ -4,6 +4,7 @@ const player: PlayerBridge = {
   catalogue: (query) => ipcRenderer.invoke("catalogue:list", query),
   detail: (id) => ipcRenderer.invoke("catalogue:detail", id),
   download: (id) => ipcRenderer.invoke("library:download", id),
+  cancelDownload: (id) => ipcRenderer.invoke("library:cancel-download", id),
   onDownloadProgress(listener) {
     ipcRenderer.on(
       "library:download-progress",

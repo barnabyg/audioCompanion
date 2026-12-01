@@ -76,28 +76,38 @@ async function openLibrary() {
       throw new Error("Invalid catalogue request.");
     return catalogue.list(query);
   });
-  function lookupRecording(event: IpcMainInvokeEvent, id: unknown) {
+  function validateRecording(
+    event: IpcMainInvokeEvent,
+    id: unknown,
+  ): asserts id is string {
     if (
       event.senderFrame !== mainWindow?.webContents.mainFrame ||
       typeof id !== "string" ||
       !/^\d+$/.test(id)
     )
       throw new Error("Invalid recording.");
-    return catalogue.detail(id);
   }
-  ipcMain.handle("catalogue:detail", lookupRecording);
+  ipcMain.handle("catalogue:detail", (event, id: unknown) => {
+    validateRecording(event, id);
+    return catalogue.detail(id);
+  });
   database = new DatabaseSync(join(app.getPath("userData"), "library.sqlite"));
   const downloads = await openDownloads(app.getPath("userData"), database);
   ipcMain.handle("library:download", async (event, id: unknown) => {
-    const book = await lookupRecording(event, id);
-    await downloads.download(book, (status) => {
-      if (!event.sender.isDestroyed())
-        event.sender.send(
-          "library:download-progress",
-          `${book.source}:${book.id}`,
-          status,
-        );
-    });
+    validateRecording(event, id);
+    const key = `${catalogue.source}:${id}`;
+    return downloads.download(
+      key,
+      (signal) => catalogue.detail(id, signal),
+      (status) => {
+        if (!event.sender.isDestroyed())
+          event.sender.send("library:download-progress", key, status);
+      },
+    );
+  });
+  ipcMain.handle("library:cancel-download", (event, id: unknown) => {
+    validateRecording(event, id);
+    downloads.cancel(`${catalogue.source}:${id}`);
   });
   database.exec(`
     CREATE TABLE IF NOT EXISTS progress (
@@ -176,6 +186,7 @@ async function openLibrary() {
     event.returnValue = {
       recordings: books,
       archivedIds,
+      interruptedDownloads: downloads.interrupted(),
       currentId:
         books.find((book) => !archivedIds.includes(book.id))?.id ?? null,
     } satisfies Library;

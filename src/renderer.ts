@@ -342,23 +342,40 @@ element("#archive-book").addEventListener("click", () => {
 });
 renderShelf();
 
-const downloadState = new Map<string, string>();
+interface DownloadState {
+  phase: "active" | "cancelling" | "retry";
+  message: string;
+}
+const downloadState = new Map<string, DownloadState>(
+  library.interruptedDownloads.map((id) => [
+    id,
+    { phase: "retry", message: "Download incomplete." },
+  ]),
+);
 let downloadControls:
-  | { id: string; button: HTMLButtonElement; status: HTMLElement }
+  | {
+      id: string;
+      button: HTMLButtonElement;
+      cancel: HTMLButtonElement;
+      status: HTMLElement;
+    }
   | undefined;
-const downloadFailed = "Download failed. Try again.";
 
 function updateDownloadStatus(id: string) {
   if (downloadControls?.id !== id) return;
-  const { button, status } = downloadControls;
+  const { button, cancel, status } = downloadControls;
   const present = library.recordings.some((recording) => recording.id === id);
   const state = downloadState.get(id);
   button.hidden = present;
-  button.disabled = Boolean(state && state !== downloadFailed);
-  status.textContent = present ? "Available offline" : (state ?? "");
+  button.disabled = Boolean(state && state.phase !== "retry");
+  button.textContent = state?.phase === "retry" ? "Retry download" : "Download";
+  cancel.hidden = present || !state || state.phase === "retry";
+  cancel.disabled = state?.phase === "cancelling";
+  status.textContent = present ? "Available offline" : (state?.message ?? "");
 }
 window.player.onDownloadProgress((id, status) => {
-  downloadState.set(id, status);
+  if (downloadState.get(id)?.phase !== "active") return;
+  downloadState.set(id, { phase: "active", message: status });
   updateDownloadStatus(id);
 });
 document.addEventListener("catalogue-detail", (event) => {
@@ -369,20 +386,47 @@ document.addEventListener("catalogue-detail", (event) => {
   status.setAttribute("role", "status");
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Download";
-  actions.replaceChildren(button, status);
-  downloadControls = { id, status, button };
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancel download";
+  actions.replaceChildren(button, cancel, status);
+  downloadControls = { id, status, button, cancel };
   updateDownloadStatus(id);
   if (!book.tracks.length) {
     button.hidden = true;
     if (!status.textContent) status.textContent = "Audio unavailable";
     return;
   }
-  button.addEventListener("click", async () => {
-    downloadState.set(id, "Preparing download…");
+  cancel.addEventListener("click", async () => {
+    downloadState.set(id, {
+      phase: "cancelling",
+      message: "Cancelling download…",
+    });
     updateDownloadStatus(id);
     try {
-      await window.player.download(book.id);
+      await window.player.cancelDownload(book.id);
+    } catch {
+      if (downloadState.get(id)?.phase === "cancelling") {
+        downloadState.set(id, {
+          phase: "active",
+          message: "Could not cancel. Try again.",
+        });
+        updateDownloadStatus(id);
+      }
+    }
+  });
+  button.addEventListener("click", async () => {
+    downloadState.set(id, { phase: "active", message: "Preparing download…" });
+    updateDownloadStatus(id);
+    try {
+      const result = await window.player.download(book.id);
+      if (result === "cancelled") {
+        downloadState.set(id, {
+          phase: "retry",
+          message: "Download cancelled.",
+        });
+        return;
+      }
       for (const entry of window.player.library().recordings) {
         if (!library.recordings.some((existing) => existing.id === entry.id)) {
           library.recordings.push(entry);
@@ -392,9 +436,13 @@ document.addEventListener("catalogue-detail", (event) => {
       }
       downloadState.delete(id);
     } catch {
-      downloadState.set(id, downloadFailed);
+      downloadState.set(id, {
+        phase: "retry",
+        message: "Download failed. Try again.",
+      });
+    } finally {
+      updateDownloadStatus(id);
     }
-    updateDownloadStatus(id);
   });
 });
 

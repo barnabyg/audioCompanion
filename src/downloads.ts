@@ -18,10 +18,11 @@ interface StoredTrack {
 async function downloadTrack(
   track: CatalogueDetail["tracks"][number],
   basePath: string,
+  signal: AbortSignal,
   progress: (amount: string) => void,
 ): Promise<StoredTrack> {
   const response = await net.fetch(track.url, {
-    signal: AbortSignal.timeout(30 * 60_000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30 * 60_000)]),
   });
   if (
     response.status !== 200 ||
@@ -59,7 +60,9 @@ async function downloadTrack(
       },
     }),
   );
-  await pipeline(measured, createWriteStream(file, { flags: "wx" }));
+  await pipeline(measured, createWriteStream(file, { flags: "wx" }), {
+    signal,
+  });
   if (!received || (length !== null && received !== Number(length))) {
     throw new Error("The audio file is incomplete.");
   }
@@ -82,8 +85,16 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS downloads (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, reader TEXT NOT NULL,
       directory TEXT NOT NULL UNIQUE, tracks TEXT NOT NULL
-    )
+    );
+    CREATE TABLE IF NOT EXISTS download_attempts (id TEXT PRIMARY KEY)
   `);
+  const beginAttempt = database.prepare(
+    "INSERT OR IGNORE INTO download_attempts(id) VALUES (?)",
+  );
+  const forgetAttempt = database.prepare(
+    "DELETE FROM download_attempts WHERE id = ?",
+  );
+  const interrupted = database.prepare("SELECT id FROM download_attempts");
   const rows = database.prepare("SELECT * FROM downloads ORDER BY rowid");
   const insert = database.prepare(
     "INSERT INTO downloads (id, title, reader, directory, tracks) VALUES (?, ?, ?, ?, ?)",
@@ -146,12 +157,17 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
     }
   }
 
-  const active = new Map<string, Promise<void>>();
+  const active = new Map<
+    string,
+    { controller: AbortController; result: Promise<"complete" | "cancelled"> }
+  >();
   async function acquire(
     book: CatalogueDetail,
     id: string,
+    signal: AbortSignal,
     progress: (text: string) => void,
   ) {
+    signal.throwIfAborted();
     if (!book.tracks.length) {
       throw new Error("The catalogue has incomplete track information.");
     }
@@ -165,38 +181,61 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
         progress(label);
         const file = join(staging, String(index));
         tracks.push(
-          await downloadTrack(track, file, (amount) =>
+          await downloadTrack(track, file, signal, (amount) =>
             progress(`${label} · ${amount}`),
           ),
         );
       }
-      insert.run(
-        id,
-        book.title,
-        book.reader,
-        directory,
-        JSON.stringify(tracks),
-      );
+      signal.throwIfAborted();
+      database.exec("BEGIN");
+      try {
+        insert.run(
+          id,
+          book.title,
+          book.reader,
+          directory,
+          JSON.stringify(tracks),
+        );
+        forgetAttempt.run(id);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
     } catch (error) {
-      await rm(staging, { recursive: true, force: true });
+      await rm(staging, { recursive: true, force: true, maxRetries: 4 });
       throw error;
     }
     remember(id, book.title, book.reader, directory, tracks);
   }
   return {
     recordings,
-    async download(book: CatalogueDetail, progress: (text: string) => void) {
-      const id = `${book.source}:${book.id}`;
-      if (recordings.has(id)) return;
+    interrupted: () => interrupted.all().map((row) => String(row.id)),
+    cancel(id: string) {
+      active.get(id)?.controller.abort();
+    },
+    async download(
+      id: string,
+      lookup: (signal: AbortSignal) => Promise<CatalogueDetail>,
+      progress: (text: string) => void,
+    ): Promise<"complete" | "cancelled"> {
+      if (recordings.has(id)) return "complete";
       const existing = active.get(id);
-      if (existing) return existing;
-      const operation = acquire(book, id, progress);
-      active.set(id, operation);
-      try {
-        await operation;
-      } finally {
-        active.delete(id);
-      }
+      if (existing) return existing.result;
+      beginAttempt.run(id);
+      const controller = new AbortController();
+      const { signal } = controller;
+      const result = lookup(signal)
+        .then((book) => acquire(book, id, signal, progress))
+        .then(() => "complete" as const)
+        .catch((error: unknown) => {
+          if (!signal.aborted) throw error;
+          forgetAttempt.run(id);
+          return "cancelled" as const;
+        })
+        .finally(() => active.delete(id));
+      active.set(id, { controller, result });
+      return result;
     },
   };
 }

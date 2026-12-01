@@ -4,8 +4,9 @@ import { join } from "node:path";
 type CatalogueFetch = (url: string, options: RequestInit) => Promise<Response>;
 
 export interface CatalogueSource {
+  readonly source: string;
   list(query: CatalogueQuery): Promise<CataloguePage>;
-  detail(id: string): Promise<CatalogueDetail>;
+  detail(id: string, signal?: AbortSignal): Promise<CatalogueDetail>;
 }
 
 interface Section {
@@ -90,12 +91,18 @@ function detail(
 }
 
 class LibriVox implements CatalogueSource {
+  readonly source = "librivox";
   constructor(private readonly request: CatalogueFetch) {}
-  private async books(params: Record<string, string>): Promise<Book[]> {
+  private async books(
+    params: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<Book[]> {
     const url = new URL("https://librivox.org/api/feed/audiobooks/");
     url.search = new URLSearchParams({ format: "json", ...params }).toString();
     const response = await this.request(url.href, {
-      signal: AbortSignal.timeout(60_000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(60_000)])
+        : AbortSignal.timeout(60_000),
     });
     // LibriVox reports a search with no matches as a 404 with a JSON error.
     if (response.status === 404) {
@@ -117,15 +124,15 @@ class LibriVox implements CatalogueSource {
       ...(term ? { [field]: `^${term}` } : {}),
     });
     return {
-      recordings: books.slice(0, size).map((b) => summary(b, "librivox")),
+      recordings: books.slice(0, size).map((b) => summary(b, this.source)),
       hasNext: books.length > size,
     };
   }
-  async detail(id: string): Promise<CatalogueDetail> {
-    const books = await this.books({ id, extended: "1" });
+  async detail(id: string, signal?: AbortSignal): Promise<CatalogueDetail> {
+    const books = await this.books({ id, extended: "1" }, signal);
     const book = books.find((b) => String(b.id) === id);
     if (!book) throw new Error("Recording unavailable.");
-    return detail(book, "librivox");
+    return detail(book, this.source);
   }
 }
 
@@ -151,6 +158,7 @@ function fixtureSource(origin: URL): CatalogueSource {
   }));
   const books = [...readings, ...liveSamples];
   return {
+    source: "fixture",
     async list({ term, field, page }) {
       const searchTerm = term.toLowerCase();
       const rows = books
