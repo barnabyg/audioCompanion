@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { promisify } from "node:util";
+import { launchPlayer } from "./launch-player";
 import {
   expect,
   test as base,
@@ -25,12 +26,7 @@ const test = base.extend<{ launch: () => Promise<Session> }>({
 
     try {
       await use(async () => {
-        const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-        const app = await playwright._electron.launch({
-          ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-          env: { ...process.env, AUDIOCOMPANION_USER_DATA: profile },
-          timeout: 90_000,
-        });
+        const app = await launchPlayer(playwright._electron, profile);
         applications.add(app);
         app.once("close", () => applications.delete(app));
         const page = await app.firstWindow();

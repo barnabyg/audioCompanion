@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
+import { launchPlayer } from "./launch-player";
 import {
   expect,
   test,
@@ -15,12 +16,7 @@ test("the listener can play saved books when the downloads folder is inaccessibl
   const profile = info.outputPath("unavailable-downloads");
   await mkdir(profile, { recursive: true });
   await writeFile(join(profile, "downloads"), "");
-  const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-  const app = await playwright._electron.launch({
-    ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-    env: { ...process.env, AUDIOCOMPANION_USER_DATA: profile },
-    timeout: 90_000,
-  });
+  const app = await launchPlayer(playwright._electron, profile);
   try {
     const page = await app.firstWindow();
     await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -92,16 +88,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
   const origin = `http://127.0.0.1:${address.port}`;
   const apps = new Set<ElectronApplication>();
   async function launch() {
-    const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-    const app = await playwright._electron.launch({
-      ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-      env: {
-        ...process.env,
-        AUDIOCOMPANION_USER_DATA: profile,
-        AUDIOCOMPANION_TEST_SOURCE: origin,
-      },
-      timeout: 90_000,
-    });
+    const app = await launchPlayer(playwright._electron, profile, origin);
     apps.add(app);
     app.once("close", () => apps.delete(app));
     return { app, page: await app.firstWindow() };

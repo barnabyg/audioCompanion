@@ -3,6 +3,7 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { launchPlayer } from "./launch-player";
 import { expect, test, type ElectronApplication } from "@playwright/test";
 
 test("removing one reading releases its audio and redownloading restores its bookmark", async ({
@@ -31,16 +32,7 @@ test("removing one reading releases its audio and redownloading restores its boo
   const origin = `http://127.0.0.1:${address.port}`;
   let app: ElectronApplication | undefined;
   async function launch() {
-    const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-    app = await playwright._electron.launch({
-      ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-      env: {
-        ...process.env,
-        AUDIOCOMPANION_USER_DATA: profile,
-        AUDIOCOMPANION_TEST_SOURCE: origin,
-      },
-      timeout: 90_000,
-    });
+    app = await launchPlayer(playwright._electron, profile, origin);
     return app.firstWindow();
   }
   try {
