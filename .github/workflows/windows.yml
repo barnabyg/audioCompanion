@@ -43,7 +43,7 @@ jobs:
           $appDir = Join-Path $env:LOCALAPPDATA 'Programs/audioCompanion'
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'audioCompanion/audioCompanion.lnk'
           if (!(Test-Path -LiteralPath $shortcut)) { throw "Missing Start menu shortcut" }
-          $player = Start-Process (Join-Path $appDir 'audioCompanion.exe') -PassThru -WindowStyle Hidden
+          $player = Start-Process (Join-Path $appDir 'audioCompanion.exe') -PassThru
           try {
             $deadline = (Get-Date).AddMinutes(3)
             while ($player.MainWindowTitle -ne 'audioCompanion') {
