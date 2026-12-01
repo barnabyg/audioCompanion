@@ -11,11 +11,13 @@ import { net } from "electron";
 interface StoredTrack {
   title: string;
   seconds: number;
+  extension?: "mp3" | "m4b";
+  markers?: { title: string; start: number }[];
 }
 
 async function downloadTrack(
   track: CatalogueDetail["tracks"][number],
-  file: string,
+  basePath: string,
   progress: (amount: string) => void,
 ): Promise<StoredTrack> {
   const response = await net.fetch(track.url, {
@@ -29,6 +31,13 @@ async function downloadTrack(
     await response.body?.cancel();
     throw new Error("The audio file is unavailable.");
   }
+  const extension =
+    /audio\/(?:mp4|x-m4[ab])/i.test(
+      response.headers.get("content-type") ?? "",
+    ) || /\.m4[ab]$/i.test(new URL(track.url).pathname)
+      ? "m4b"
+      : "mp3";
+  const file = `${basePath}.${extension}`;
   const length = response.headers.has("content-encoding")
     ? null
     : response.headers.get("content-length");
@@ -54,9 +63,18 @@ async function downloadTrack(
   if (!received || (length !== null && received !== Number(length))) {
     throw new Error("The audio file is incomplete.");
   }
-  const last = (await readAudioChapters(file, track.title)).at(-1);
+  const chapters = await readAudioChapters(file, track.title);
+  const last = chapters.at(-1);
   if (!last) throw new Error("The file has no playable audio.");
-  return { title: track.title, seconds: last.end };
+  return {
+    title: track.title,
+    seconds: last.end,
+    extension,
+    markers:
+      chapters.length > 1
+        ? chapters.map(({ title, start }) => ({ title, start }))
+        : undefined,
+  };
 }
 
 // Names inside this app-owned directory are generated locally, independently of
@@ -86,15 +104,20 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
     tracks: StoredTrack[],
   ) {
     let end = 0;
-    const chapters = tracks.map((track, index) => {
-      const start = end;
+    const chapters = tracks.flatMap((track, index) => {
+      const fileOrigin = end;
       end += track.seconds;
-      return {
-        title: track.title,
-        start,
-        end,
-        audioUrl: pathToFileURL(join(root, directory, `${index}.mp3`)).href,
-      };
+      const audioUrl = pathToFileURL(
+        join(root, directory, `${index}.${track.extension ?? "mp3"}`),
+      ).href;
+      const markers = track.markers ?? [{ title: track.title, start: 0 }];
+      return markers.map((marker, i) => ({
+        title: marker.title,
+        start: fileOrigin + marker.start,
+        end: fileOrigin + (markers[i + 1]?.start ?? track.seconds),
+        fileStart: marker.start,
+        audioUrl,
+      }));
     });
     recordings.set(id, { id, title, reader, chapters });
   }
@@ -143,7 +166,7 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
       for (const [index, track] of book.tracks.entries()) {
         const label = `Downloading track ${index + 1} of ${book.tracks.length}`;
         progress(label);
-        const file = join(staging, `${index}.mp3`);
+        const file = join(staging, String(index));
         tracks.push(
           await downloadTrack(track, file, (amount) =>
             progress(`${label} · ${amount}`),

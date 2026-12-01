@@ -47,6 +47,8 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     ),
   );
   let failSecond = true;
+  let serveEmbeddedChapters = false;
+  const embeddedAudio = await readFile(join("fixtures", "harbour-signals.m4b"));
   let releaseTrack: (() => void) | undefined;
   const trackGate = new Promise<void>((resolve) => {
     releaseTrack = resolve;
@@ -55,7 +57,8 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     const index = ["/crossing-1.mp3", "/crossing-2.mp3"].indexOf(
       request.url ?? "",
     );
-    const bytes = files[index];
+    const embedded = serveEmbeddedChapters && index === 1;
+    const bytes = embedded ? embeddedAudio : files[index];
     if (!bytes) {
       response.writeHead(404).end();
       return;
@@ -67,7 +70,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     }
     response
       .writeHead(200, {
-        "Content-Type": "audio/mpeg",
+        "Content-Type": embedded ? "audio/mp4" : "audio/mpeg",
         "Content-Length": bytes.length,
       })
       .end(bytes);
@@ -147,6 +150,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     ).toBeVisible();
     await navLibrary().click();
     await openDetail(page, 2);
+    serveEmbeddedChapters = true;
     await page.getByRole("button", { name: "Download", exact: true }).click();
     await expect(
       page.getByText("Available offline", { exact: true }),
@@ -194,20 +198,29 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     const saved = await readTime(offline.page);
     await reading(offline.page, 2).click();
     await expect(chapters.first()).toHaveAttribute("aria-current", "true");
+    await expect(chapters).toHaveText([
+      "1. The Bell",
+      "2. The Low Bell",
+      "3. The High Bell",
+    ]);
+    await chapters.nth(2).click();
     await offline.page
       .getByRole("button", { name: "Play", exact: true })
       .click();
-    await expect.poll(() => readTime(offline.page)).toBeGreaterThan(0.6);
+    await expect.poll(() => readTime(offline.page)).toBeGreaterThan(12.6);
     await offline.app.close();
     const resumed = await launch();
     await expect(reading(resumed.page, 2)).toHaveAttribute(
       "aria-current",
       "true",
     );
+    await expect(
+      resumed.page.getByRole("button", { name: "3. The High Bell" }),
+    ).toHaveAttribute("aria-current", "true");
     await resumed.page
       .getByRole("button", { name: "Play", exact: true })
       .click();
-    await expect.poll(() => readTime(resumed.page)).toBeGreaterThan(1);
+    await expect.poll(() => readTime(resumed.page)).toBeGreaterThan(13);
     await reading(resumed.page, 1).click();
     await expect(
       resumed.page
