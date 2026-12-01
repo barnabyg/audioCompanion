@@ -2,7 +2,17 @@
 
 audioCompanion is a Windows desktop audiobook player. It includes four short spoken recordings, *The Lantern Keeper*, *The Winter Orchard*, *The Ferry Crossing* and *Harbour Signals*. Open the app and press **Play** to continue the recording you last played. Choosing another title on the shelf lets you look at its saved position before playing it.
 
-## Run on Windows
+## Install on Windows
+
+Download and extract the **audioCompanion-Windows-installer** artifact from a successful Windows player workflow. In PowerShell 7, run this command from the folder containing the installer.
+
+```powershell
+.\audioCompanion-Setup-x64.exe
+```
+
+Choose **Launch audioCompanion** on the last installer page. After installation, open **audioCompanion** from the Start menu. The installer includes the player and its runtime. **Settings → Apps → Installed apps** can uninstall it. Downloads and listening positions stay in the listener’s Windows profile.
+
+## Run from source on Windows
 
 Install 64-bit Node.js 24 LTS (24.13 or newer within the 24.x series), then double-click **run.bat** in the repository folder. On first launch it installs the dependencies. On later launches it reuses them, builds the current source and opens the player. You can also launch it from PowerShell in the repository root:
 
@@ -41,6 +51,10 @@ Select *Harbour Signals*. The recording stores both chapter markers in one M4B f
 2. Drag the timeline back to **0:10**. **1. The Low Bell** should be highlighted. When the high note sounds at **0:12**, the highlight should advance without a break in playback.
 3. Close the player during the second chapter, reopen, and press **Play**. The second chapter should be highlighted and the same passage should continue. Select *The Lantern Keeper* to play a continuous recording without chapter controls.
 
+## Organise the shelf
+
+Run `.\run.bat` from the repository root. Play two books in turn. The one you played last should move to the top. Choose **Archive book** while partway through it. The previous book should be ready to play. Open **Archived books** and restore the first book, then select it and check its saved position. Archiving the last book opens Discover. Return to **Library** to restore a book, even when offline.
+
 ## Browse LibriVox
 
 From the repository root, launch the player with `.\run.bat` while connected to the internet. Play a book, pause, then open **Discover**. Browse the first page, choose **Next page**, or enter the start of a title or an author’s surname and select **Search**. Select a recording to see its reader and duration when available. Return to **Library** to continue from your saved position.
@@ -53,6 +67,22 @@ From PowerShell 7 in the repository root, run `.\run.bat`. While online, pause a
 
 Disconnect, choose the downloaded reading and press **Play**. Move the timeline near the end of its first chapter and listen across the boundary. Close the app in the second chapter, reopen it offline using the same command and press **Play**. The same reading should resume at your saved sentence. A second edition has its own shelf entry and bookmark.
 
+## Cancel and retry a download
+
+From the repository root, run `.\run.bat` while online. In **Discover**, start a multi-chapter recording and open another recording or return to **Library** while it downloads. Select **Cancel download** in the active transfer row. The control stays available even if the catalogue stops responding. The recording should stay off the shelf and **Retry download** should become available. Retry, close the app during the transfer, and reopen it with the same command. Select that recording in Discover and retry again. After it says **Available offline**, the Library should contain one playable copy. A retry downloads the recording from the beginning.
+
+## Free space and return to a recording
+
+From the repository root, run `.\run.bat`. Download two readings of the same title from Discover. Play one into its second chapter and choose **Remove download**. Its shelf entry should say **Download needed**, and the other reading should still play offline. Reopen the app, connect to the internet and choose **Download again** on the first reading. Press **Play** to continue in its saved chapter.
+
 ## Verify and package
 
-Run `npm.cmd run verify` on Windows for the repository checks, desktop tests and packaged-player checks. After `npm.cmd run package`, launch `out/audioCompanion-win32-x64/audioCompanion.exe` directly. The package is a directory; keep the executable and its supporting files together.
+From a clean checkout on x64 Windows with Node.js 24 LTS (24.13 or later in the 24.x series), this PowerShell 7 command installs the build dependencies, creates the installer, and opens setup.
+
+```powershell
+npm.cmd ci && npm.cmd run package && & .\out\audioCompanion-Setup-x64.exe
+```
+
+Building downloads Electron and the checksum-pinned Inno Setup compiler. `out/audioCompanion-Setup-x64.exe` is the standalone installer. The unpacked directory build is also available in `out/audioCompanion-win32-x64`.
+
+Run `npm.cmd run verify` for the repository checks. Desktop tests exercise the player in development and after installation using local recordings and fresh listener profiles. Windows CI also downloads the installer onto a fresh runner and checks startup and uninstallation. See the [Windows listening check](docs/windows-listening-check.md) for the real-recording procedure and release results.

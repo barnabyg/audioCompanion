@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
+import { verifyAudioPayload } from "./audio-integrity";
 import { readAudioChapters } from "./audio-chapters";
 import { net } from "electron";
 
@@ -15,13 +16,16 @@ interface StoredTrack {
   markers?: { title: string; start: number }[];
 }
 
+const downloadDirectory = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+
 async function downloadTrack(
   track: CatalogueDetail["tracks"][number],
   basePath: string,
+  signal: AbortSignal,
   progress: (amount: string) => void,
 ): Promise<StoredTrack> {
   const response = await net.fetch(track.url, {
-    signal: AbortSignal.timeout(30 * 60_000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30 * 60_000)]),
   });
   if (
     response.status !== 200 ||
@@ -59,11 +63,20 @@ async function downloadTrack(
       },
     }),
   );
-  await pipeline(measured, createWriteStream(file, { flags: "wx" }));
+  await pipeline(measured, createWriteStream(file, { flags: "wx" }), {
+    signal,
+  });
   if (!received || (length !== null && received !== Number(length))) {
     throw new Error("The audio file is incomplete.");
   }
-  const chapters = await readAudioChapters(file, track.title);
+  const mediaBytes = await verifyAudioPayload(
+    file,
+    extension,
+    received,
+    track.seconds,
+    signal,
+  );
+  const chapters = await readAudioChapters(file, track.title, mediaBytes);
   const last = chapters.at(-1);
   if (!last) throw new Error("The file has no playable audio.");
   return {
@@ -82,11 +95,27 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS downloads (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, reader TEXT NOT NULL,
       directory TEXT NOT NULL UNIQUE, tracks TEXT NOT NULL
-    )
+    );
+    CREATE TABLE IF NOT EXISTS download_attempts (id TEXT PRIMARY KEY)
   `);
+  const beginAttempt = database.prepare(
+    "INSERT OR IGNORE INTO download_attempts(id) VALUES (?)",
+  );
+  const forgetAttempt = database.prepare(
+    "DELETE FROM download_attempts WHERE id = ?",
+  );
+  const interrupted = database.prepare("SELECT id FROM download_attempts");
   const rows = database.prepare("SELECT * FROM downloads ORDER BY rowid");
   const insert = database.prepare(
-    "INSERT INTO downloads (id, title, reader, directory, tracks) VALUES (?, ?, ?, ?, ?)",
+    `INSERT INTO downloads (id, title, reader, directory, tracks) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET title = excluded.title, reader = excluded.reader,
+       directory = excluded.directory, tracks = excluded.tracks`,
+  );
+  const location = database.prepare(
+    "SELECT directory FROM downloads WHERE id = ?",
+  );
+  const markRemoved = database.prepare(
+    "UPDATE downloads SET tracks = '[]' WHERE id = ?",
   );
   const recordings = new Map<
     string,
@@ -120,23 +149,23 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
   }
   for (const row of rows.all()) {
     const directory = String(row.directory);
-    directories.add(directory);
+    const tracks: StoredTrack[] = JSON.parse(String(row.tracks));
+    if (tracks.length) directories.add(directory);
     remember(
       String(row.id),
       String(row.title),
       String(row.reader),
       directory,
-      JSON.parse(String(row.tracks)),
+      tracks,
     );
   }
-  // A directory is staging until its SQLite row commits. On relaunch, only
-  // interrupted downloads lack a row. A single instance owns the profile.
+  // Reclaim partial transfers and audio left behind by an interrupted removal.
   // A missing or temporarily inaccessible download folder must not block playback.
   const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
     if (
       entry.isDirectory() &&
-      /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(entry.name) &&
+      downloadDirectory.test(entry.name) &&
       !directories.has(entry.name)
     ) {
       // Windows may still hold a file open. The next launch retries cleanup.
@@ -146,12 +175,17 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
     }
   }
 
-  const active = new Map<string, Promise<void>>();
+  const active = new Map<
+    string,
+    { controller: AbortController; result: Promise<"complete" | "cancelled"> }
+  >();
   async function acquire(
     book: CatalogueDetail,
     id: string,
+    signal: AbortSignal,
     progress: (text: string) => void,
   ) {
+    signal.throwIfAborted();
     if (!book.tracks.length) {
       throw new Error("The catalogue has incomplete track information.");
     }
@@ -165,38 +199,76 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
         progress(label);
         const file = join(staging, String(index));
         tracks.push(
-          await downloadTrack(track, file, (amount) =>
+          await downloadTrack(track, file, signal, (amount) =>
             progress(`${label} · ${amount}`),
           ),
         );
       }
-      insert.run(
-        id,
-        book.title,
-        book.reader,
-        directory,
-        JSON.stringify(tracks),
-      );
+      signal.throwIfAborted();
+      database.exec("BEGIN");
+      try {
+        insert.run(
+          id,
+          book.title,
+          book.reader,
+          directory,
+          JSON.stringify(tracks),
+        );
+        forgetAttempt.run(id);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
     } catch (error) {
-      await rm(staging, { recursive: true, force: true });
+      await rm(staging, { recursive: true, force: true, maxRetries: 4 });
       throw error;
     }
     remember(id, book.title, book.reader, directory, tracks);
   }
   return {
     recordings,
-    async download(book: CatalogueDetail, progress: (text: string) => void) {
-      const id = `${book.source}:${book.id}`;
-      if (recordings.has(id)) return;
+    interrupted: () => interrupted.all().map((row) => String(row.id)),
+    async remove(id: string) {
+      const book = recordings.get(id);
+      const directory = String(location.get(id)?.directory ?? "");
+      if (!book || !downloadDirectory.test(directory))
+        throw new Error("Unknown download.");
+      // Persist unavailability before touching the files. A crash here leaves the
+      // bookmark intact and startup cleanup can finish releasing the old directory.
+      markRemoved.run(id);
+      book.chapters = [];
+      await rm(join(root, directory), {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+      });
+    },
+    cancel(id: string) {
+      active.get(id)?.controller.abort();
+    },
+    async download(
+      id: string,
+      lookup: (signal: AbortSignal) => Promise<CatalogueDetail>,
+      progress: (text: string) => void,
+    ): Promise<"complete" | "cancelled"> {
+      if (recordings.get(id)?.chapters.length) return "complete";
       const existing = active.get(id);
-      if (existing) return existing;
-      const operation = acquire(book, id, progress);
-      active.set(id, operation);
-      try {
-        await operation;
-      } finally {
-        active.delete(id);
-      }
+      if (existing) return existing.result;
+      beginAttempt.run(id);
+      const controller = new AbortController();
+      const { signal } = controller;
+      const result = lookup(signal)
+        .then((book) => acquire(book, id, signal, progress))
+        .then(() => "complete" as const)
+        .catch((error: unknown) => {
+          if (!signal.aborted) throw error;
+          forgetAttempt.run(id);
+          return "cancelled" as const;
+        })
+        .finally(() => active.delete(id));
+      active.set(id, { controller, result });
+      return result;
     },
   };
 }

@@ -4,6 +4,8 @@ const player: PlayerBridge = {
   catalogue: (query) => ipcRenderer.invoke("catalogue:list", query),
   detail: (id) => ipcRenderer.invoke("catalogue:detail", id),
   download: (id) => ipcRenderer.invoke("library:download", id),
+  cancelDownload: (id) => ipcRenderer.invoke("library:cancel-download", id),
+  removeDownload: (id) => ipcRenderer.invoke("library:remove-download", id),
   onDownloadProgress(listener) {
     ipcRenderer.on(
       "library:download-progress",
@@ -11,6 +13,11 @@ const player: PlayerBridge = {
     );
   },
   library: () => ipcRenderer.sendSync("library:read") as Library,
+  setArchived(id, archived) {
+    if (!ipcRenderer.sendSync("library:archive", id, archived)) {
+      throw new Error("The shelf could not be updated.");
+    }
+  },
   save(id, position, finished, started) {
     if (
       !ipcRenderer.sendSync("library:save", id, position, finished, started)

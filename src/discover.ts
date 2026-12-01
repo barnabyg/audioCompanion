@@ -134,3 +134,5 @@ nextPage.addEventListener(
   () =>
     void listCatalogue({ ...catalogueQuery, page: catalogueQuery.page + 1 }),
 );
+
+if (!library.currentId) openView(true);

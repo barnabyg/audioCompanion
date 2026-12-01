@@ -134,6 +134,38 @@ input:focus-visible {
   height: calc(100vh - 66px);
   padding: clamp(26px, 5vw, 80px);
 }
+.player[hidden] {
+  display: none;
+}
+#active-downloads li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  padding: 0.6rem 2rem;
+  background: #e5ebe2;
+}
+#active-downloads li + li {
+  margin-top: 0;
+}
+#active-downloads button {
+  margin-left: auto;
+}
+#archive {
+  margin: 1.5rem 0.75rem;
+}
+#archive summary {
+  cursor: pointer;
+}
+.shelf-action,
+#archived-books button {
+  background: transparent;
+  color: #305a46;
+  border: 1px solid #a3b2a0;
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+  margin-top: 0.6rem;
+}
 .recording {
   display: flex;
   align-items: center;

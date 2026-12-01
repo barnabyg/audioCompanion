@@ -17,8 +17,8 @@
     "test": "npm run build && playwright test",
     "check:dependencies": "npm ls --all && npm audit --audit-level=low",
     "check:secrets": "secretlint \"**/*\"",
-    "package": "npm run build && node scripts/package.mjs",
-    "test:package": "playwright test",
+    "package": "npm run build && node scripts/package.mjs && node scripts/build-installer.mjs",
+    "test:package": "node scripts/test-install.mjs",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run analyze && npm test && npm run check:dependencies && npm run check:secrets && npm run package && npm run test:package",
     "analyze": "tsc -p tsconfig.tools.json",
     "pretest": "install-electron"

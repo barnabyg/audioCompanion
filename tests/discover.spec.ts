@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createCatalogueSource } from "../src/catalogue";
+import { launchPlayer } from "./launch-player";
 
 test("LibriVox preserves section order and missing durations and rejects non-audio URL schemes", async () => {
   const second = {
@@ -43,17 +44,7 @@ test("browse, page and search the catalogue while preserving the listening choic
 }, info) => {
   const profile = info.outputPath("listener");
   await mkdir(profile, { recursive: true });
-  const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-  const launch = () =>
-    playwright._electron.launch({
-      ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-      env: {
-        ...process.env,
-        AUDIOCOMPANION_USER_DATA: profile,
-        AUDIOCOMPANION_TEST_SOURCE: "http://127.0.0.1:1",
-      },
-      timeout: 90_000,
-    });
+  const launch = () => launchPlayer(playwright._electron, profile);
   let app = await launch();
   try {
     const page = await app.firstWindow();

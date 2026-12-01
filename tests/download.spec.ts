@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
+import { launchPlayer } from "./launch-player";
 import {
   expect,
   test,
@@ -15,12 +16,7 @@ test("the listener can play saved books when the downloads folder is inaccessibl
   const profile = info.outputPath("unavailable-downloads");
   await mkdir(profile, { recursive: true });
   await writeFile(join(profile, "downloads"), "");
-  const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-  const app = await playwright._electron.launch({
-    ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-    env: { ...process.env, AUDIOCOMPANION_USER_DATA: profile },
-    timeout: 90_000,
-  });
+  const app = await launchPlayer(playwright._electron, profile);
   try {
     const page = await app.firstWindow();
     await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -47,6 +43,8 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     ),
   );
   let failSecond = true;
+  let truncation: "half" | "complete frames" | "tagged frames" | undefined;
+  let partialTransfers = 0;
   let serveEmbeddedChapters = false;
   const embeddedAudio = await Promise.all([
     readFile(join("tests", "fixtures", "labelled-section.m4b")),
@@ -65,9 +63,36 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
       response.writeHead(404).end();
       return;
     }
+    if (index === (serveEmbeddedChapters ? 0 : 1) && truncation) {
+      partialTransfers++;
+      // ffprobe packet positions in crossing-2.mp3. Stripping its Info frame
+      // and ending exactly on packet 371 leaves 9.665 s of valid MPEG audio.
+      const prefix =
+        truncation === "half"
+          ? bytes.subarray(0, Math.floor(bytes.length / 2))
+          : bytes.subarray(252, 77574);
+      response.writeHead(200, {
+        "Content-Type": serveEmbeddedChapters ? "audio/mp4" : "audio/mpeg",
+        ...(serveEmbeddedChapters ? { "Content-Length": prefix.length } : {}),
+      });
+      response.write(prefix);
+      if (truncation === "tagged frames") {
+        const id3v1 = Buffer.alloc(128);
+        id3v1.write("TAG");
+        response.write(id3v1);
+      }
+      response.end();
+      return;
+    }
     if (index === 1 && failSecond) {
+      response.writeHead(200, {
+        "Content-Type": "audio/mpeg",
+        "Content-Length": bytes.length,
+      });
+      response.write(bytes.subarray(0, 4096));
+      partialTransfers++;
       await trackGate;
-      response.writeHead(503).end();
+      response.destroy();
       return;
     }
     response
@@ -85,16 +110,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
   const origin = `http://127.0.0.1:${address.port}`;
   const apps = new Set<ElectronApplication>();
   async function launch() {
-    const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-    const app = await playwright._electron.launch({
-      ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-      env: {
-        ...process.env,
-        AUDIOCOMPANION_USER_DATA: profile,
-        AUDIOCOMPANION_TEST_SOURCE: origin,
-      },
-      timeout: 90_000,
-    });
+    const app = await launchPlayer(playwright._electron, profile, origin);
     apps.add(app);
     app.once("close", () => apps.delete(app));
     return { app, page: await app.firstWindow() };
@@ -128,8 +144,21 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     await expect(
       page.getByText("Downloading track 2 of 2", { exact: true }),
     ).toBeVisible();
+    await expect.poll(() => partialTransfers).toBe(1);
+    await page.getByRole("button", { name: "Cancel download" }).click();
+    await expect(
+      page.getByText("Download cancelled.", { exact: true }),
+    ).toBeVisible();
     await navLibrary().click();
     await expect(page.locator("#shelf [data-id='fixture:1']")).toHaveCount(0);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect.poll(() => readTime(page)).toBeGreaterThan(1.5);
+    await openDetail(page, 1);
+    await page.getByRole("button", { name: "Retry download" }).click();
+    await expect(
+      page.getByText("Downloading track 2 of 2", { exact: true }),
+    ).toBeVisible();
+    await expect.poll(() => partialTransfers).toBe(2);
     await app.close();
     releaseTrack?.();
     ({ app, page } = await launch());
@@ -138,22 +167,48 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     );
     await expect(page.locator("#shelf [data-id='fixture:1']")).toHaveCount(0);
     await openDetail(page, 1);
-    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await page.getByRole("button", { name: "Retry download" }).click();
     await expect(
       page.getByText("Download failed. Try again.", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Download", exact: true }),
+      page.getByRole("button", { name: "Retry download", exact: true }),
     ).toBeEnabled();
     failSecond = false;
-    await page.getByRole("button", { name: "Download", exact: true }).click();
+    for (const prefix of [
+      "half",
+      "complete frames",
+      "tagged frames",
+    ] as const) {
+      truncation = prefix;
+      const previousTransfers = partialTransfers;
+      await page.getByRole("button", { name: "Retry download" }).click();
+      await expect
+        .poll(() => partialTransfers)
+        .toBeGreaterThan(previousTransfers);
+      await expect(
+        page.getByText("Download failed. Try again.", { exact: true }),
+      ).toBeVisible();
+      await expect(page.locator('#shelf [data-id="fixture:1"]')).toHaveCount(0);
+    }
+    truncation = undefined;
+    await page
+      .getByRole("button", { name: "Retry download", exact: true })
+      .dblclick();
     await expect(
       page.getByText("Available offline", { exact: true }),
     ).toBeVisible();
     await navLibrary().click();
+    await expect(page.locator('#shelf [data-id="fixture:1"]')).toHaveCount(1);
     await openDetail(page, 2);
     serveEmbeddedChapters = true;
+    truncation = "half";
     await page.getByRole("button", { name: "Download", exact: true }).click();
+    await expect(
+      page.getByText("Download failed. Try again.", { exact: true }),
+    ).toBeVisible();
+    truncation = undefined;
+    await page.getByRole("button", { name: "Retry download" }).click();
     await expect(
       page.getByText("Available offline", { exact: true }),
     ).toBeVisible();

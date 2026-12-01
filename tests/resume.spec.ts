@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { promisify } from "node:util";
+import { launchPlayer } from "./launch-player";
 import {
   expect,
   test as base,
@@ -25,12 +26,7 @@ const test = base.extend<{ launch: () => Promise<Session> }>({
 
     try {
       await use(async () => {
-        const executablePath = process.env.AUDIOCOMPANION_EXECUTABLE;
-        const app = await playwright._electron.launch({
-          ...(executablePath ? { executablePath, args: [] } : { args: ["."] }),
-          env: { ...process.env, AUDIOCOMPANION_USER_DATA: profile },
-          timeout: 90_000,
-        });
+        const app = await launchPlayer(playwright._electron, profile);
         applications.add(app);
         app.once("close", () => applications.delete(app));
         const page = await app.firstWindow();
@@ -109,6 +105,57 @@ async function expectBookmark(page: Page, saved: number): Promise<void> {
     .poll(async () => Math.abs((await currentTime(page)) - saved))
     .toBeLessThanOrEqual(1);
 }
+
+test("archiving and restoring keeps the shelf, finished state and bookmarks across launches", async ({
+  launch,
+}) => {
+  const { page, app } = await launch();
+  await startAndHear(page);
+  await page.getByRole("button", { name: orchard }).click();
+  await seekThroughPlayer(page, 0.45);
+  await startAndHear(page);
+  await expect(page.locator("#shelf button").first()).toHaveAttribute(
+    "data-id",
+    "orchard",
+  );
+  const bookmark = await currentTime(page);
+  await page.getByRole("button", { name: "Archive book" }).click();
+  await expectRecording(page, lantern, 52.01);
+  await expect(page.locator("#shelf")).not.toContainText(orchard);
+  await page.getByRole("button", { name: crossing }).click();
+  await page.getByRole("button", { name: "2. The Parcel" }).click();
+  await seekThroughPlayer(page, 0.96);
+  await startAndHear(page);
+  await expect(
+    page.getByRole("button", { name: /The Ferry Crossing.*Finished/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Archive book" }).click();
+  await app.close();
+  const reopened = await launch();
+  const shelf = reopened.page.locator("#shelf");
+  await expect(shelf.getByRole("button")).toHaveCount(2);
+  await expectRecording(reopened.page, lantern, 52.01);
+  const archive = reopened.page.getByRole("button", { name: "Archive book" });
+  await archive.click();
+  await archive.click();
+  await expect(
+    reopened.page.getByRole("heading", { name: "Discover", exact: true }),
+  ).toBeVisible();
+  await reopened.app.close();
+  const restored = (await launch()).page;
+  await expect(
+    restored.getByRole("heading", { name: "Discover", exact: true }),
+  ).toBeVisible();
+  await restored.getByRole("button", { name: "Library", exact: true }).click();
+  await restored.getByText("Archived books", { exact: true }).click();
+  await restored.getByRole("button", { name: `Restore ${orchard}` }).click();
+  await expectRecording(restored, orchard, 45.56);
+  await expectBookmark(restored, bookmark);
+  await restored.getByRole("button", { name: `Restore ${crossing}` }).click();
+  await expect(
+    restored.getByRole("button", { name: /The Ferry Crossing.*Finished/ }),
+  ).toBeVisible();
+});
 
 test("a chaptered book crosses files, resumes the right chapter and stays finished on reopening", async ({
   launch,
