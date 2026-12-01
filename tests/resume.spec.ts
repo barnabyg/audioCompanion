@@ -191,6 +191,31 @@ test("a chaptered book crosses files, resumes the right chapter and stays finish
   ).toBeVisible();
 });
 
+test("a chapter can be selected again after its file becomes available", async ({
+  launch,
+}) => {
+  const { app, page } = await launch();
+  await page.getByRole("button", { name: crossing }).click();
+  await app.evaluate(({ session }) => {
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ["file:///*/crossing-2.mp3"] },
+      (_request, reply) => reply({ cancel: true }),
+    );
+  });
+  const second = page.getByRole("button", { name: "2. The Parcel" });
+  await second.click();
+  await expect(page.getByRole("status")).toHaveText(
+    "This recording could not be opened.",
+  );
+  await app.evaluate(({ session }) =>
+    session.defaultSession.webRequest.onBeforeRequest(null),
+  );
+  await second.click();
+  await expectRecording(page, crossing, 20.14);
+  await expect(page.getByRole("status")).toBeEmpty();
+  await startAndHear(page);
+});
+
 test("one press resumes the last-played recording and each book keeps its own place", async ({
   launch,
 }) => {

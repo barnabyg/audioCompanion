@@ -107,6 +107,7 @@ function loadChapter(book: Recording, chapter: Chapter) {
 
   media.addEventListener("loadedmetadata", () => {
     if (media !== audio || !Number.isFinite(media.duration)) return;
+    if (message.textContent !== saveFailure) message.textContent = "";
     media.currentTime = Math.min(book.position - chapter.start, media.duration);
     ready = true;
     play.disabled = false;
@@ -141,6 +142,7 @@ function loadChapter(book: Recording, chapter: Chapter) {
   });
   media.addEventListener("error", () => {
     if (media !== audio) return;
+    ready = false;
     wantsPlayback = false;
     showPlaying(false);
     play.disabled = true;
@@ -156,7 +158,7 @@ function seek(book: Recording, seconds: number) {
   const chapter = book.chapters.find((track) => seconds < track.end) ?? last;
   book.position = Math.min(seconds, last.end);
   setFinished(book, false);
-  if (chapter !== activeChapter || !audio) {
+  if (chapter !== activeChapter || !audio || audio.error) {
     loadChapter(book, chapter);
   } else if (ready) {
     audio.currentTime = Math.min(book.position - chapter.start, audio.duration);
