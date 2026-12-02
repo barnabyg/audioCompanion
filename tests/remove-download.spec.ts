@@ -63,7 +63,22 @@ test("removing one reading releases its audio and redownloading restores its boo
     await expect.poll(time).toBeGreaterThan(1.2);
     const secondFile = fileURLToPath(await audioFile());
     const bookmark = await time();
-    await button("Remove download").click();
+    const selectedWhileRemoving = await button("Remove download").evaluate(
+      (remove) => {
+        // Keep all three clicks in one renderer task, before removal can resolve.
+        (remove as HTMLButtonElement).click();
+        document
+          .querySelector<HTMLButtonElement>('#shelf [data-id="fixture:2"]')
+          ?.click();
+        document
+          .querySelector<HTMLButtonElement>('#shelf [data-id="fixture:1"]')
+          ?.click();
+        return document
+          .querySelector('#shelf [aria-current="true"]')
+          ?.getAttribute("data-id");
+      },
+    );
+    expect(selectedWhileRemoving).toBe("fixture:2");
     await expect(reading(1)).toContainText("Download needed");
     for (const file of [firstFile, secondFile]) {
       await expect
