@@ -208,7 +208,9 @@ async function openLibrary() {
       archivedIds,
       interruptedDownloads: downloads.interrupted(),
       currentId:
-        books.find((book) => !archivedIds.includes(book.id))?.id ?? null,
+        books.find(
+          (book) => book.chapters.length && !archivedIds.includes(book.id),
+        )?.id ?? null,
     } satisfies Library;
   });
   ipcMain.on(
