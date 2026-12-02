@@ -12,7 +12,7 @@ export async function verifyAudioPayload(
   file: string,
   format: "mp3" | "m4b",
   length: number,
-  catalogueSeconds: number,
+  minimumSeconds: number,
   signal: AbortSignal,
 ) {
   const handle = await open(file, "r");
@@ -36,7 +36,7 @@ export async function verifyAudioPayload(
       return buffer.subarray(offset - start, end - start);
     };
     if (format === "m4b") return await checkMp4(readAt, length);
-    await checkMp3(readAt, length, catalogueSeconds);
+    await checkMp3(readAt, length, minimumSeconds);
     return undefined;
   } finally {
     await handle.close();
@@ -120,7 +120,7 @@ function indexedLength(frame: Buffer) {
 async function checkMp3(
   readAt: ReadAt,
   length: number,
-  catalogueSeconds: number,
+  minimumSeconds: number,
 ) {
   let start = 0;
   let data = await readAt(start, 10);
@@ -162,13 +162,13 @@ async function checkMp3(
     frames++;
   }
   if (frames < expected.frames) incomplete();
-  // An unindexed MP3 can end on a whole frame. Catalogue times are often
-  // rounded: use them only for a gross shortfall after a complete frame walk.
+  // An unindexed MP3 can end on a whole frame. Check the expected duration
+  // after a complete frame walk.
   if (
     !expected.frames &&
     !expected.bytes &&
     offset === length &&
-    catalogueSeconds - seconds > Math.max(5, catalogueSeconds / 4)
+    seconds < minimumSeconds
   )
     incomplete();
 }

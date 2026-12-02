@@ -43,7 +43,12 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     ),
   );
   let failSecond = true;
-  let truncation: "half" | "complete frames" | "tagged frames" | undefined;
+  let truncation:
+    | "half"
+    | "complete frames"
+    | "tagged frames"
+    | "short tail"
+    | undefined;
   let partialTransfers = 0;
   let serveEmbeddedChapters = false;
   const embeddedAudio = await Promise.all([
@@ -66,11 +71,11 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
     if (index === (serveEmbeddedChapters ? 0 : 1) && truncation) {
       partialTransfers++;
       // ffprobe packet positions in crossing-2.mp3. Stripping its Info frame
-      // and ending exactly on packet 371 leaves 9.665 s of valid MPEG audio.
+      // leaves 9.665 s or 16.013 s of valid MPEG audio at these frame boundaries.
       const prefix =
         truncation === "half"
           ? bytes.subarray(0, Math.floor(bytes.length / 2))
-          : bytes.subarray(252, 77574);
+          : bytes.subarray(252, truncation === "short tail" ? 128356 : 77574);
       response.writeHead(200, {
         "Content-Type": serveEmbeddedChapters ? "audio/mp4" : "audio/mpeg",
         ...(serveEmbeddedChapters ? { "Content-Length": prefix.length } : {}),
@@ -179,6 +184,7 @@ test("only complete readings join the shelf, keep their own bookmarks and play o
       "half",
       "complete frames",
       "tagged frames",
+      "short tail",
     ] as const) {
       truncation = prefix;
       const previousTransfers = partialTransfers;

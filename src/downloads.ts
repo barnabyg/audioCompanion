@@ -69,11 +69,17 @@ async function downloadTrack(
   if (!received || (length !== null && received !== Number(length))) {
     throw new Error("The audio file is incomplete.");
   }
+  // Catalogue durations can be rounded. When HTTP omits a byte count,
+  // use a tighter duration check for tracks without an encoder index.
+  const durationAllowance =
+    length === null
+      ? Math.max(2, track.seconds / 100)
+      : Math.max(5, track.seconds / 4);
   const mediaBytes = await verifyAudioPayload(
     file,
     extension,
     received,
-    track.seconds,
+    track.seconds - durationAllowance,
     signal,
   );
   const chapters = await readAudioChapters(file, track.title, mediaBytes);
