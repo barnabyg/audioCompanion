@@ -228,6 +228,7 @@ export async function openDownloads(profile: string, database: DatabaseSync) {
   }
   return {
     recordings,
+    isDownloading: (id: string) => active.has(id),
     interrupted: () => interrupted.all().map((row) => String(row.id)),
     async remove(id: string) {
       const book = recordings.get(id);
