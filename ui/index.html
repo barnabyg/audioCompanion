@@ -10,14 +10,15 @@
     <script defer src="../dist/discover.js"></script>
   </head>
   <body>
-    <header><span class="brand-symbol" aria-hidden="true">♪</span><span>audio<strong>Companion</strong></span><nav aria-label="Main"><button type="button" id="open-library" aria-current="true">Library</button><button type="button" id="open-discover">Discover</button></nav></header>
+    <header><span class="brand-symbol" aria-hidden="true">â™ª</span><span>audio<strong>Companion</strong></span><nav aria-label="Main"><button type="button" id="open-library" aria-current="true">Library</button><button type="button" id="open-discover">Discover</button></nav></header>
     <ul id="active-downloads" aria-label="Active downloads"></ul>
     <main>
       <aside aria-labelledby="library-title">
         <h2 id="library-title">Library</h2>
         <ul id="shelf"></ul>
-        <details id="archive" hidden>
+        <details id="archive">
           <summary>Archived books</summary>
+          <p id="archive-empty">No archived books.</p>
           <ul id="archived-books"></ul>
         </details>
         <p id="shelf-status" role="status" hidden></p>
@@ -26,7 +27,7 @@
         <div class="recording">
           <div id="jacket" class="jacket" aria-hidden="true"><span id="jacket-title"></span><div class="jacket-art"></div></div>
           <div class="details">
-            <p class="eyebrow">Audio recording</p><h1 id="title">Loading recording…</h1>
+            <p class="eyebrow">Audio recording</p><h1 id="title">Loading recordingâ€¦</h1>
             <button id="archive-book" class="shelf-action" type="button">Archive book</button>
             <button id="remove-download" class="shelf-action" type="button" hidden>Remove download</button>
             <div id="shelf-download"></div>
@@ -42,17 +43,25 @@
             <input id="position" type="range" min="0" max="0" step="0.1" value="0" disabled>
             <div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
           </div>
-          <button class="play" id="play" type="button" disabled><span aria-hidden="true" id="play-icon">▶</span><span id="play-label">Play</span></button>
+          <button class="play" id="play" type="button" disabled><span aria-hidden="true" id="play-icon">â–¶</span><span id="play-label">Play</span></button>
           <p role="status" id="message"></p>
         </div>
       </section>
     </main>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+      <h2 id="delete-title">Delete archived book?</h2>
+      <p id="delete-description">This permanently removes the book and its saved listening position from your library. Any downloaded audio will also be deleted.</p>
+      <form method="dialog">
+        <button type="submit" value="cancel" autofocus>Cancel</button>
+        <button type="submit" value="delete">Delete book</button>
+      </form>
+    </dialog>
     <section id="discover-view" aria-labelledby="discover-heading" hidden>
       <h1 id="discover-heading">Discover</h1>
       <search><form id="catalogue-search">
         <label for="search-field">Search by</label>
         <select id="search-field"><option value="title">Title</option><option value="author">Author surname</option></select>
-        <input type="search" id="search-term" aria-label="Search LibriVox" placeholder="Starts with…">
+        <input type="search" id="search-term" aria-label="Search LibriVox" placeholder="Starts withâ€¦">
         <button type="submit">Search</button>
       </form></search>
       <div class="catalogue-columns">

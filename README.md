@@ -53,7 +53,7 @@ Select *Harbour Signals*. The recording stores both chapter markers in one M4B f
 
 ## Organise the shelf
 
-Run `.\run.bat` from the repository root. Play two books in turn. The one you played last should move to the top. Choose **Archive book** while partway through it. The previous book should be ready to play. Open **Archived books** and restore the first book, then select it and check its saved position. Archiving the last book opens Discover. Return to **Library** to restore a book, even when offline.
+Run `.\run.bat` from the repository root. Play two books in turn. The one you played last should move to the top. Choose **Archive book** while partway through it. The previous book should be ready to play. Open **Archived books** and restore the first book, then select it and check its saved position. Archiving the last book opens Discover. Return to **Library** to restore a book, even when offline. To permanently remove a book, open **Library → Archived books**, choose **Delete** beside its title, then confirm **Delete book**. This clears its saved position and removes any downloaded audio. Reopen the app to check that the title stays off both lists.
 
 ## Browse LibriVox
 

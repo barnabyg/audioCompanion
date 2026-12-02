@@ -69,7 +69,7 @@ function checkpoint(started = false): boolean {
 
 function showPlaying(playing: boolean) {
   playLabel.textContent = playing ? "Pause" : "Play";
-  playIcon.textContent = playing ? "Ⅱ" : "▶";
+  playIcon.textContent = playing ? "â…¡" : "â–¶";
 }
 
 function setFinished(book: Recording, finished: boolean) {
@@ -287,7 +287,7 @@ function addShelfEntry(book: Recording) {
       book.chapters.length ? "" : "Download needed",
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(" Â· ");
     label.append(edition);
   }
   button.append(spine, label, finished);
@@ -308,6 +308,34 @@ function clearSelection() {
   element(".player").hidden = true;
 }
 
+function confirmDeletion(book: Recording, label: string) {
+  const dialog = element<HTMLDialogElement>("#delete-dialog");
+  element("#delete-title").textContent = `Delete ${label}?`;
+  dialog.returnValue = "";
+  dialog.addEventListener(
+    "close",
+    async () => {
+      if (dialog.returnValue !== "delete") return;
+
+      const status = element("#shelf-status");
+      try {
+        await window.player.deleteArchived(book.id);
+        archivedIds.delete(book.id);
+        downloadState.delete(book.id);
+        status.textContent = `Deleted ${label}.`;
+      } catch {
+        status.textContent = `Could not delete ${label}. Try again after any download finishes.`;
+      }
+      status.hidden = false;
+      refreshRecording(book.id);
+      updateDownloadStatus();
+      element("#archive summary").focus();
+    },
+    { once: true },
+  );
+  dialog.showModal();
+}
+
 function renderShelf() {
   shelf.replaceChildren();
   const archiveList = element("#archived-books");
@@ -317,15 +345,24 @@ function renderShelf() {
       const row = document.createElement("li");
       const restore = document.createElement("button");
       restore.type = "button";
-      restore.textContent = `Restore ${book.title}${book.reader !== undefined ? ` · ${book.reader} · Recording ${book.id.split(":").at(-1)}` : ""}`;
+      const label = `${book.title}${book.reader !== undefined ? ` Â· ${book.reader} Â· Recording ${book.id.split(":").at(-1)}` : ""}`;
+      restore.textContent = "Restore";
+      restore.setAttribute("aria-label", `Restore ${label}`);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", `Delete ${label}`);
+      remove.addEventListener("click", () => confirmDeletion(book, label));
+      const name = document.createElement("div");
+      name.textContent = label;
       restore.addEventListener("click", () => setArchived(book, false));
-      row.append(restore);
+      row.append(name, restore, remove);
       archiveList.append(row);
     } else {
       addShelfEntry(book);
     }
   }
-  element("#archive").hidden = archiveList.childElementCount === 0;
+  element("#archive-empty").hidden = archiveList.childElementCount > 0;
   const current = shelf.querySelector(`[data-id="${selected?.id}"]`);
   current?.setAttribute("aria-current", "true");
 }
@@ -439,7 +476,7 @@ function addActiveDownload(id: string, title: string) {
   const list = element("#active-downloads");
   const row = document.createElement("li");
   const name = document.createElement("strong");
-  name.textContent = `${title} · Recording ${id.split(":").at(-1)}`;
+  name.textContent = `${title} Â· Recording ${id.split(":").at(-1)}`;
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   const cancel = document.createElement("button");
@@ -455,7 +492,7 @@ function addActiveDownload(id: string, title: string) {
   cancel.addEventListener("click", async () => {
     downloadState.set(id, {
       phase: "cancelling",
-      message: "Cancelling download…",
+      message: "Cancelling downloadâ€¦",
     });
     updateDownloadStatus();
     try {
@@ -507,7 +544,10 @@ function showDownloadActions(
   updateDownloadStatus();
   button.addEventListener("click", async () => {
     const transfer = addActiveDownload(id, title);
-    downloadState.set(id, { phase: "active", message: "Preparing download…" });
+    downloadState.set(id, {
+      phase: "active",
+      message: "Preparing downloadâ€¦",
+    });
     updateDownloadStatus();
     try {
       const result = await window.player.download(id);

@@ -122,6 +122,7 @@ test("removing one reading releases its audio and redownloading restores its boo
     await button("Remove download").click();
     await expect(reading(2)).toContainText("Download needed");
     await reading(1).click();
+    const archivedFile = fileURLToPath(await audioFile());
     const playable = page.locator(
       '#shelf button[data-id]:not([data-id="fixture:2"])',
     );
@@ -138,6 +139,23 @@ test("removing one reading releases its audio and redownloading restores its boo
     await expect(discover()).toBeVisible();
     await button("Library").click();
     await expect(reading(2)).toContainText("Download needed");
+    await page.getByText("Archived books", { exact: true }).click();
+    await page.getByRole("button", { name: /Delete .*Recording 1$/ }).click();
+    await button("Delete book").click();
+    await expect(page.locator("#archived-books")).not.toContainText(
+      "Recording 1",
+    );
+    await expect(stat(archivedFile)).rejects.toMatchObject({ code: "ENOENT" });
+    await button("Discover").click();
+    await page
+      .getByRole("button", { name: /The Ferry Crossing.*Recording 1$/ })
+      .click();
+    await button("Download").click();
+    await expect(page.getByText("Available offline")).toBeVisible();
+    await button("Library").click();
+    await reading(1).click();
+    await expect(button("1. The Bell")).toHaveAttribute("aria-current", "true");
+    await expect.poll(time).toBe(0);
   } finally {
     await app?.close();
     server.close();
