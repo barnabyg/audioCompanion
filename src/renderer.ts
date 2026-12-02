@@ -23,6 +23,7 @@ const library = window.player.library();
 const archivedIds = new Set(library.archivedIds);
 let audio: HTMLAudioElement | undefined;
 let selected: Recording | undefined;
+let removingId: string | undefined;
 let ready = false;
 let activeChapter: Chapter | undefined;
 let fileEnd = 0;
@@ -222,7 +223,7 @@ function seek(book: Recording, seconds: number) {
 }
 
 function selectRecording(book: Recording) {
-  if (selected === book) return;
+  if (selected === book || book.id === removingId) return;
   const last = book.chapters.at(-1);
   checkpoint();
   selected = book;
@@ -267,6 +268,7 @@ function addShelfEntry(book: Recording) {
   button.type = "button";
   button.className = `book ${book.id}`;
   button.dataset.id = book.id;
+  button.disabled = book.id === removingId;
   const spine = document.createElement("span");
   spine.className = "spine";
   spine.setAttribute("aria-hidden", "true");
@@ -344,7 +346,12 @@ function setArchived(book: Recording, value: boolean) {
   if (value && selected === book) clearSelection();
   renderShelf();
   if (!selected) {
-    const next = library.recordings.find((entry) => !archivedIds.has(entry.id));
+    const next = library.recordings.find(
+      (entry) =>
+        entry.chapters.length &&
+        entry.id !== removingId &&
+        !archivedIds.has(entry.id),
+    );
     if (next) selectRecording(next);
     else openView(true);
   }
@@ -355,16 +362,21 @@ element("#archive-book").addEventListener("click", () => {
 const removeButton = element<HTMLButtonElement>("#remove-download");
 removeButton.addEventListener("click", async () => {
   const book = selected;
-  if (!book || !checkpoint()) return;
+  if (!book || removingId || !checkpoint()) return;
+  removingId = book.id;
   releaseAudio();
   play.disabled = true;
+  position.disabled = true;
+  chapterPanel.hidden = true;
   removeButton.disabled = true;
+  renderShelf();
   let failed = false;
   try {
     await window.player.removeDownload(book.id);
   } catch {
     failed = true;
   } finally {
+    removingId = undefined;
     removeButton.disabled = false;
   }
   refreshRecording(book.id);

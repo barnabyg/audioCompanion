@@ -63,7 +63,22 @@ test("removing one reading releases its audio and redownloading restores its boo
     await expect.poll(time).toBeGreaterThan(1.2);
     const secondFile = fileURLToPath(await audioFile());
     const bookmark = await time();
-    await button("Remove download").click();
+    const selectedWhileRemoving = await button("Remove download").evaluate(
+      (remove) => {
+        // Keep all three clicks in one renderer task, before removal can resolve.
+        (remove as HTMLButtonElement).click();
+        document
+          .querySelector<HTMLButtonElement>('#shelf [data-id="fixture:2"]')
+          ?.click();
+        document
+          .querySelector<HTMLButtonElement>('#shelf [data-id="fixture:1"]')
+          ?.click();
+        return document
+          .querySelector('#shelf [aria-current="true"]')
+          ?.getAttribute("data-id");
+      },
+    );
+    expect(selectedWhileRemoving).toBe("fixture:2");
     await expect(reading(1)).toContainText("Download needed");
     for (const file of [firstFile, secondFile]) {
       await expect
@@ -102,6 +117,27 @@ test("removing one reading releases its audio and redownloading restores its boo
       "true",
     );
     await expect(reading(1)).not.toContainText("Download needed");
+
+    await reading(2).click();
+    await button("Remove download").click();
+    await expect(reading(2)).toContainText("Download needed");
+    await reading(1).click();
+    const playable = page.locator(
+      '#shelf button[data-id]:not([data-id="fixture:2"])',
+    );
+    const remaining = await playable.count();
+    for (let i = 0; i < remaining; i++) {
+      await playable.first().click();
+      await button("Archive book").click();
+    }
+    const discover = () =>
+      page.getByRole("heading", { name: "Discover", exact: true });
+    await expect(discover()).toBeVisible();
+    await app?.close();
+    page = await launch();
+    await expect(discover()).toBeVisible();
+    await button("Library").click();
+    await expect(reading(2)).toContainText("Download needed");
   } finally {
     await app?.close();
     server.close();
