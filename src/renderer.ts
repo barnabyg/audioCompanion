@@ -344,7 +344,9 @@ function setArchived(book: Recording, value: boolean) {
   if (value && selected === book) clearSelection();
   renderShelf();
   if (!selected) {
-    const next = library.recordings.find((entry) => !archivedIds.has(entry.id));
+    const next = library.recordings.find(
+      (entry) => entry.chapters.length && !archivedIds.has(entry.id),
+    );
     if (next) selectRecording(next);
     else openView(true);
   }
