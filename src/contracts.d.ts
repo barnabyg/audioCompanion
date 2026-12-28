@@ -49,6 +49,7 @@ interface PlayerBridge {
   detail(id: string): Promise<CatalogueDetail>;
   download(id: string): Promise<"complete" | "cancelled">;
   cancelDownload(id: string): Promise<void>;
+  deleteArchived(id: string): Promise<void>;
   removeDownload(id: string): Promise<void>;
   onDownloadProgress(listener: (id: string, status: string) => void): void;
   library(): Library;

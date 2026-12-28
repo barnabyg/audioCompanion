@@ -102,8 +102,10 @@ async function openLibrary() {
     validateRecording(event, id);
     return id;
   }
+  const deleting = new Set<string>();
   ipcMain.handle("library:download", async (event, key: string) => {
     const id = sourceId(event, key);
+    if (deleting.has(key)) throw new Error("Deletion in progress.");
     return downloads.download(
       key,
       (signal) => catalogue.detail(id, signal),
@@ -145,6 +147,16 @@ async function openLibrary() {
   database.exec(
     "CREATE TABLE IF NOT EXISTS archive (recording TEXT PRIMARY KEY)",
   );
+  const db = database;
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS deleted_samples (recording TEXT PRIMARY KEY)",
+  );
+  const deletedSamples = new Set(
+    db
+      .prepare("SELECT recording FROM deleted_samples")
+      .all()
+      .map((row) => String(row.recording)),
+  );
   const archived = database.prepare("SELECT recording FROM archive");
   const archive = database.prepare("INSERT OR IGNORE INTO archive VALUES (?)");
   const restore = database.prepare("DELETE FROM archive WHERE recording = ?");
@@ -154,14 +166,50 @@ async function openLibrary() {
   function knownRecording(id: unknown): id is string {
     return (
       typeof id === "string" &&
+      !deletedSamples.has(id) &&
       (downloads.recordings.has(id) ||
         recordings.some((book) => book.id === id))
     );
   }
+  ipcMain.handle("library:delete-archived", async (event, id: unknown) => {
+    if (
+      event.senderFrame !== mainWindow?.webContents.mainFrame ||
+      !knownRecording(id) ||
+      deleting.has(id) ||
+      downloads.isDownloading(id) ||
+      !db.prepare("SELECT 1 FROM archive WHERE recording = ?").get(id)
+    )
+      throw new Error("This archived book cannot be deleted right now.");
+    deleting.add(id);
+    try {
+      const downloaded = downloads.recordings.has(id);
+      if (downloaded) await downloads.remove(id);
+      db.exec("BEGIN");
+      try {
+        if (downloaded) {
+          db.prepare("DELETE FROM downloads WHERE id = ?").run(id);
+          db.prepare("DELETE FROM download_attempts WHERE id = ?").run(id);
+        } else {
+          db.prepare("INSERT INTO deleted_samples VALUES (?)").run(id);
+        }
+        db.prepare("DELETE FROM progress WHERE recording = ?").run(id);
+        restore.run(id);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      if (downloaded) downloads.recordings.delete(id);
+      else deletedSamples.add(id);
+    } finally {
+      deleting.delete(id);
+    }
+  });
   ipcMain.on("library:archive", (event, id: unknown, value: unknown) => {
     if (
       event.senderFrame !== mainWindow?.webContents.mainFrame ||
       !knownRecording(id) ||
+      deleting.has(id) ||
       typeof value !== "boolean"
     ) {
       event.returnValue = false;
@@ -189,6 +237,7 @@ async function openLibrary() {
     }
     const archivedIds = archived.all().map((row) => String(row.recording));
     const books = [...recordings, ...downloads.recordings.values()]
+      .filter((book) => !deletedSamples.has(book.id))
       .map((book) => {
         const progress = read.get(book.id);
         return {

@@ -157,6 +157,9 @@ input:focus-visible {
 #archive summary {
   cursor: pointer;
 }
+#archived-books :where(button) + button {
+  margin-left: 0.5rem;
+}
 .shelf-action,
 #archived-books button {
   background: transparent;

@@ -157,6 +157,28 @@ test("archiving and restoring keeps the shelf, finished state and bookmarks acro
   ).toBeVisible();
 });
 
+test("deleting an archived sample requires confirmation and persists across launches", async ({
+  launch,
+}) => {
+  const { page, app } = await launch();
+  await page.getByText("Archived books", { exact: true }).click();
+  await expect(page.getByText("No archived books.")).toBeVisible();
+  await page.getByRole("button", { name: orchard, exact: true }).click();
+  await page.getByRole("button", { name: "Archive book" }).click();
+  const remove = page.getByRole("button", { name: `Delete ${orchard}` });
+  await remove.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(remove).toBeVisible();
+  await remove.click();
+  await page.getByRole("button", { name: "Delete book", exact: true }).click();
+  await expect(page.getByText("No archived books.")).toBeVisible();
+  await app.close();
+  const reopened = (await launch()).page;
+  await reopened.getByText("Archived books", { exact: true }).click();
+  await expect(reopened.getByText("No archived books.")).toBeVisible();
+  await expect(reopened.locator("#shelf")).not.toContainText(orchard);
+});
+
 test("a chaptered book crosses files, resumes the right chapter and stays finished on reopening", async ({
   launch,
 }) => {

@@ -5,6 +5,7 @@ const player: PlayerBridge = {
   detail: (id) => ipcRenderer.invoke("catalogue:detail", id),
   download: (id) => ipcRenderer.invoke("library:download", id),
   cancelDownload: (id) => ipcRenderer.invoke("library:cancel-download", id),
+  deleteArchived: (id) => ipcRenderer.invoke("library:delete-archived", id),
   removeDownload: (id) => ipcRenderer.invoke("library:remove-download", id),
   onDownloadProgress(listener) {
     ipcRenderer.on(
